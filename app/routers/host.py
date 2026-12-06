@@ -15,8 +15,7 @@ from app.forms import CarForm, parse_date
 from app.models import (
     Booking, BookingStatus, Car, CarBlock, CarPhoto, CarStatus, Document, DocumentType, User,
 )
-from app.services import storage, verification
-from app.services.notifications import notify_admins
+from app.services import storage
 from app.templating import templates
 
 router = APIRouter(prefix="/host")
@@ -155,24 +154,20 @@ async def create_car(request: Request, host: User = Depends(require_host), db: S
     errors = form.validate(local_today().year)
     if "registration_number" not in errors and _registration_taken(db, form.registration_number):
         errors["registration_number"] = "A car with this registration number is already listed."
-    if not storage.has_file(data.get("registration_doc")):
-        errors["registration_doc"] = "Upload the vehicle registration document."
     if not any(storage.has_file(p) for p in data.getlist("photos")):
         errors["photos"] = "Add at least one photo."
     if errors:
         return _car_form_page(request, form, errors, status_code=400)
 
-    car = Car(host_id=host.id, status=CarStatus.PENDING)
+    car = Car(host_id=host.id, status=CarStatus.APPROVED)  # listings go live immediately
     form.apply_to(car)
     upload_errors = await _save_photos(car, data.getlist("photos")) + await _save_car_documents(car, data)
     db.add(car)
-    db.flush()
-    notify_admins(db, f"New listing awaiting approval: {car.title} ({car.registration_number}).", f"/admin/cars/{car.id}")
     db.commit()
 
     for message in upload_errors:
         flash(request, message, "warning")
-    flash(request, "Listing created and sent for verification. It goes live once approved.")
+    flash(request, "Your car is live! Renters can now find and book it.")
     return _redirect_manage(car)
 
 
@@ -185,7 +180,6 @@ def manage_car(request: Request, car_id: int, host: User = Depends(require_host)
         "host/car_manage.html",
         {
             "car": car,
-            "checks": verification.vehicle_auto_checks(car),
             "bookings": bookings,
             "max_photos": MAX_PHOTOS,
             "doc_fields": _CAR_DOC_FIELDS,
@@ -210,15 +204,9 @@ async def update_car(request: Request, car_id: int, host: User = Depends(require
     if errors:
         return _car_form_page(request, form, errors, car, status_code=400)
 
-    registration_changed = form.registration_number != car.registration_number
     form.apply_to(car)
-    if car.status == CarStatus.REJECTED or (registration_changed and car.status != CarStatus.PENDING):
-        car.status = CarStatus.PENDING
-        notify_admins(db, f"Listing updated and needs review: {car.title}.", f"/admin/cars/{car.id}")
-        flash(request, "Changes saved. The listing was sent back for verification.", "info")
-    else:
-        flash(request, "Listing updated.")
     db.commit()
+    flash(request, "Listing updated.")
     return _redirect_manage(car)
 
 
@@ -272,9 +260,6 @@ def delete_photo(request: Request, car_id: int, photo_id: int, host: User = Depe
 async def upload_documents(request: Request, car_id: int, host: User = Depends(require_host), db: Session = Depends(get_db)):
     car = _own_car(db, car_id, host)
     errors = await _save_car_documents(car, await request.form())
-    if car.status == CarStatus.REJECTED:
-        car.status = CarStatus.PENDING
-        notify_admins(db, f"Updated documents for {car.title}.", f"/admin/cars/{car.id}")
     db.commit()
     for message in errors:
         flash(request, message, "danger")

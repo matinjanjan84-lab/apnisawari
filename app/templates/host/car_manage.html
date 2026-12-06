@@ -21,9 +21,7 @@
   </div>
 
   {% if car.status == CarStatus.REJECTED %}
-    <div class="alert alert-danger"><strong>Rejected:</strong> {{ car.admin_note }} — update the details or documents to resubmit.</div>
-  {% elif car.status == CarStatus.PENDING %}
-    <div class="alert alert-info"><i class="bi bi-hourglass-split"></i> Awaiting admin verification (Excise registration & Police stolen-vehicle check).</div>
+    <div class="alert alert-danger"><strong>Removed by admin:</strong> {{ car.admin_note }}</div>
   {% endif %}
 
   <div class="row g-4">
@@ -94,12 +92,8 @@
     </div>
 
     <div class="col-lg-4">
-      <div class="card shadow-sm mb-4">
-        <div class="card-header">Listing checks</div>
-        <div class="card-body py-2">{{ m.check_list(checks) }}</div>
-      </div>
       <div class="card shadow-sm">
-        <div class="card-header">Vehicle documents</div>
+        <div class="card-header">Vehicle documents <span class="small text-muted">(optional)</span></div>
         <div class="card-body">
           <form method="post" action="/host/cars/{{ car.id }}/documents" enctype="multipart/form-data">
             {{ m.csrf() }}

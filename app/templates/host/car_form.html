@@ -6,7 +6,7 @@
 {% set e = errors %}
 <div class="container" style="max-width: 980px">
   <h1 class="h3 mb-1">{{ 'Edit ' ~ car.title if car else 'List your car' }}</h1>
-  <p class="text-muted">{{ 'Changing the registration number sends the listing back for verification.' if car else 'Listings go live after our team verifies the registration with Excise & Police records.' }}</p>
+  <p class="text-muted">{{ 'Changes apply immediately.' if car else 'Your listing goes live as soon as you submit it.' }}</p>
 
   {% if e %}<div class="alert alert-danger">Please fix the highlighted fields.</div>{% endif %}
 
@@ -57,12 +57,20 @@
         <div class="col-md-4"><label class="form-label">City</label>
           <select name="city" id="city" class="form-select{{ m.invalid(e, 'city') }}">{{ m.city_options(form.city) }}</select>{{ m.field_error(e, 'city') }}</div>
         <div class="col-md-8"><label class="form-label">Address / area</label>
-          <input name="address" id="address" value="{{ form.address }}" class="form-control{{ m.invalid(e, 'address') }}" placeholder="e.g. Block H, Johar Town">{{ m.field_error(e, 'address') }}</div>
+          <div class="input-group">
+            <input name="address" id="address" value="{{ form.address }}" class="form-control{{ m.invalid(e, 'address') }}" placeholder="e.g. Street 5, E-11/4, Islamabad">
+            <button type="button" class="btn btn-outline-brand" id="findBtn"><i class="bi bi-search"></i> Find on map</button>
+            <button type="button" class="btn btn-outline-secondary" id="gpsBtn" title="Use my current location"><i class="bi bi-crosshair"></i></button>
+          </div>
+          {{ m.field_error(e, 'address') }}</div>
         <div class="col-12">
+          <div id="pinStatus" class="alert alert-warning py-2 small mb-2">
+            <i class="bi bi-geo-alt"></i> <strong>Set the pickup pin:</strong> click the map, press <em>Find on map</em> after typing the address, or use the <i class="bi bi-crosshair"></i> button.
+          </div>
           <div id="locMap" class="map"></div>
           <input type="hidden" name="latitude" id="lat" value="{{ form.latitude or '' }}"><input type="hidden" name="longitude" id="lng" value="{{ form.longitude or '' }}">
           {{ m.field_error(e, 'latitude') }}
-          <div class="form-text">Click the map to drop a pin where renters collect the car. Drag to adjust.</div>
+          <div class="form-text">Drag the pin to fine-tune where renters collect the car.</div>
         </div>
       </div>
     </div>
@@ -74,7 +82,7 @@
         <div class="col-md-6"><label class="form-label">Car photos (up to 10)</label>
           <input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple class="form-control{{ m.invalid(e, 'photos') }}">{{ m.field_error(e, 'photos') }}
           <div class="form-text">Exterior from all sides plus interior. JPG/PNG/WEBP, max 8 MB each.</div></div>
-        <div class="col-md-6"><label class="form-label">Registration book / smart card</label>
+        <div class="col-md-6"><label class="form-label">Registration book / smart card <span class="text-muted">(optional)</span></label>
           <input type="file" name="registration_doc" accept="image/*,.pdf" class="form-control{{ m.invalid(e, 'registration_doc') }}">{{ m.field_error(e, 'registration_doc') }}
           <label class="form-label mt-3">Insurance certificate <span class="text-muted">(optional)</span></label>
           <input type="file" name="insurance_doc" accept="image/*,.pdf" class="form-control"></div>
@@ -83,7 +91,7 @@
     {% endif %}
 
     <div class="d-flex gap-2">
-      <button class="btn btn-brand btn-lg">{{ 'Save changes' if car else 'Submit for verification' }}</button>
+      <button class="btn btn-brand btn-lg">{{ 'Save changes' if car else 'Publish listing' }}</button>
       <a href="{{ '/host/cars/%d' % car.id if car else '/host/dashboard' }}" class="btn btn-link">Cancel</a>
     </div>
   </form>
@@ -94,14 +102,53 @@
 <script>
   (function () {
     const cities = {{ CITIES | tojson }};
-    const picker = ApniMap.locationPicker(document.getElementById("locMap"), {
-      latInput: document.getElementById("lat"),
-      lngInput: document.getElementById("lng"),
-      addressInput: document.getElementById("address"),
+    const $ = (id) => document.getElementById(id);
+    const status = $("pinStatus");
+    const setStatus = (kind, html) => { status.className = `alert alert-${kind} py-2 small mb-2`; status.innerHTML = html; };
+    const pinned = () => setStatus("success", '<i class="bi bi-check-circle"></i> Pickup pin set. Drag it to adjust if needed.');
+    const missing = (extra) => setStatus("warning", `<i class="bi bi-geo-alt"></i> <strong>Set the pickup pin:</strong> click the map, press <em>Find on map</em>, or use the <i class="bi bi-crosshair"></i> button. ${extra || ""}`);
+
+    const picker = ApniMap.locationPicker($("locMap"), {
+      latInput: $("lat"),
+      lngInput: $("lng"),
+      addressInput: $("address"),
       center: {{ city_center | list | tojson }},
+      onChange: (hasPin) => (hasPin ? pinned() : missing()),
     });
-    document.getElementById("city").addEventListener("change", (e) => {
+
+    $("city").addEventListener("change", (e) => {
       if (cities[e.target.value]) picker.recenter(cities[e.target.value]);
+    });
+
+    async function findAddress() {
+      const address = $("address").value.trim();
+      if (!address) { missing("Type an address first."); return; }
+      setStatus("info", '<span class="spinner-border spinner-border-sm"></span> Searching…');
+      const city = $("city").value;
+      const found = await picker.search(`${address}, ${city}, Pakistan`) || await picker.search(`${address}, Pakistan`);
+      if (!found) { missing("Address not found - click the exact spot on the map instead."); return; }
+      setStatus("success", `<i class="bi bi-check-circle"></i> Pin placed near <strong>${Apni.escape(found)}</strong>. Not the right spot? Drag the pin or click the map.`);
+    }
+    $("findBtn").addEventListener("click", findAddress);
+    $("address").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); findAddress(); } });
+    $("gpsBtn").addEventListener("click", async () => {
+      setStatus("info", '<span class="spinner-border spinner-border-sm"></span> Getting your location…');
+      if (!(await picker.useMyLocation())) missing("Could not read your location - allow location access or click the map.");
+    });
+
+    // Never submit without a pin: scroll to the map instead of bouncing back from the server.
+    document.querySelector("form[enctype]").addEventListener("submit", (e) => {
+      if ($("address").value.trim().length < 3) {
+        e.preventDefault();
+        $("address").classList.add("is-invalid");
+        $("address").focus();
+        return;
+      }
+      if (!picker.hasPin()) {
+        e.preventDefault();
+        missing("A pin is required before you can submit.");
+        status.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
     });
   })();
 </script>

@@ -53,11 +53,31 @@
     },
 
     /** Single draggable marker bound to lat/lng inputs (host car location). */
-    locationPicker(el, { latInput, lngInput, addressInput, center }) {
+    /** Forward geocoding via Nominatim, restricted to Pakistan. Returns {lat, lng} or null. */
+    async geocode(query) {
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=pk&q=${encodeURIComponent(query)}`;
+        const res = await fetch(url, { headers: { "Accept-Language": "en" } });
+        if (!res.ok) return null;
+        const [hit] = await res.json();
+        return hit ? { lat: parseFloat(hit.lat), lng: parseFloat(hit.lon), name: hit.display_name || "" } : null;
+      } catch (_) {
+        return null;
+      }
+    },
+
+    /**
+     * Single draggable marker bound to lat/lng inputs (host car location).
+     * The pin can be set by clicking the map, searching the address, or using GPS.
+     * `onChange(hasPin)` lets the page show a status message.
+     */
+    locationPicker(el, { latInput, lngInput, addressInput, center, onChange }) {
       const lat = parseFloat(latInput.value), lng = parseFloat(lngInput.value);
       const has = !Number.isNaN(lat) && !Number.isNaN(lng);
       const map = ApniMap.create(el, has ? [lat, lng] : center, has ? 15 : 12);
+      const notify = onChange || (() => {});
       let marker = null;
+
       const place = async (latlng, fillAddress) => {
         if (!marker) {
           marker = L.marker(latlng, { draggable: true, icon: ApniMap.pin(COLORS.car) }).addTo(map);
@@ -66,15 +86,44 @@
         marker.setLatLng(latlng);
         latInput.value = latlng.lat.toFixed(6);
         lngInput.value = latlng.lng.toFixed(6);
+        notify(true);
         if (fillAddress && addressInput && !addressInput.value) {
           addressInput.value = await ApniMap.reverseGeocode(latlng.lat, latlng.lng);
         }
       };
-      if (has) place(L.latLng(lat, lng), false);
+
+      if (has) place(L.latLng(lat, lng), false); else notify(false);
       map.on("click", (e) => place(e.latlng, true));
+
       return {
         map,
+        hasPin: () => marker !== null,
         recenter(c) { if (!marker) map.setView(c, 12); },
+        /** Look the typed address up and drop the pin there. Returns the matched place name, or null. */
+        async search(query) {
+          const hit = await ApniMap.geocode(query);
+          if (!hit) return null;
+          const latlng = L.latLng(hit.lat, hit.lng);
+          map.setView(latlng, 16);
+          await place(latlng, false);
+          return hit.name || "the searched place";
+        },
+        /** Drop the pin at the device's GPS position. */
+        useMyLocation() {
+          return new Promise((resolve) => {
+            if (!navigator.geolocation) return resolve(false);
+            navigator.geolocation.getCurrentPosition(
+              async (pos) => {
+                const latlng = L.latLng(pos.coords.latitude, pos.coords.longitude);
+                map.setView(latlng, 16);
+                await place(latlng, true);
+                resolve(true);
+              },
+              () => resolve(false),
+              { enableHighAccuracy: true, timeout: 15000 },
+            );
+          });
+        },
       };
     },
   };
