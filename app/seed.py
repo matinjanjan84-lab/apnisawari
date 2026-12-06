@@ -3,6 +3,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models import (
     Authority, Car, CarStatus, CheckStatus, ComplianceCheck, FuelType, Role, Transmission, User,
     VerificationStatus, utcnow,
@@ -46,6 +47,8 @@ def seed_demo_data(db: Session) -> None:
     now = utcnow()
     users: dict[Role, User] = {}
     for email, password, name, role, phone, city, cnic, licence in DEMO_ACCOUNTS:
+        if role == Role.ADMIN:
+            password = settings.admin_password
         user = User(
             email=email, password_hash=hash_password(password), full_name=name, role=role, phone=phone,
             city=city, cnic_number=cnic, license_number=licence,

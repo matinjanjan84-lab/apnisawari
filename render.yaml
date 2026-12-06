@@ -1,0 +1,21 @@
+# Render blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: apnisawari
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # One worker only: the in-memory call-signalling registry is not shared between processes.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: SECRET_KEY
+        generateValue: true
+      - key: HTTPS_ONLY
+        value: "1"
+      - key: SEED_DEMO
+        value: "1"
+      - key: ADMIN_PASSWORD   # you are asked for this value when creating the service
+        sync: false

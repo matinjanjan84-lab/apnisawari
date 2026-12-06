@@ -28,6 +28,8 @@ class Settings:
     media_dir: Path = Path(os.getenv("MEDIA_DIR", str(PROJECT_DIR / "media")))
     https_only: bool = os.getenv("HTTPS_ONLY", "0") == "1"
     seed_demo: bool = os.getenv("SEED_DEMO", "1") == "1"
+    # Password given to the seeded admin account. Set ADMIN_PASSWORD on any public deployment.
+    admin_password: str = os.getenv("ADMIN_PASSWORD", "Admin@123")
 
     # Upload limits (megabytes)
     max_image_mb: int = 8
