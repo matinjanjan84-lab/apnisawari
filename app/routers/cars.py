@@ -2,7 +2,7 @@
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.constants import CITIES, DEFAULT_CITY, local_today
@@ -10,17 +10,13 @@ from app.database import get_db
 from app.dependencies import load_user
 from app.forms import parse_date, parse_int
 from app.models import Car, CarStatus, FuelType, Transmission, User
-from app.services import availability, platform_settings, pricing
+from app.services import availability, platform_settings, pricing, reviews
 from app.templating import templates
 
 router = APIRouter(prefix="/cars")
 
 PAGE_SIZE = 12
-SORT_OPTIONS = {
-    "newest": Car.created_at.desc(),
-    "price_asc": Car.daily_rate.asc(),
-    "price_desc": Car.daily_rate.desc(),
-}
+SORT_KEYS = ("newest", "price_asc", "price_desc", "rating")
 
 
 @router.get("")
@@ -36,15 +32,28 @@ def search(request: Request, db: Session = Depends(get_db)):
         "seats": parse_int(q.get("seats", "")),
         "start_date": parse_date(q.get("start_date", "")),
         "end_date": parse_date(q.get("end_date", "")),
-        "sort": q.get("sort", "newest") if q.get("sort") in SORT_OPTIONS else "newest",
+        "min_rating": parse_int(q.get("min_rating", "")),
+        "sort": q.get("sort", "newest") if q.get("sort") in SORT_KEYS else "newest",
     }
     page = max(parse_int(q.get("page", "1")) or 1, 1)
 
+    ratings = reviews.rating_subquery()
+    avg_rating = func.coalesce(ratings.c.avg_rating, 0)
+    sort_order = {
+        "newest": Car.created_at.desc(),
+        "price_asc": Car.daily_rate.asc(),
+        "price_desc": Car.daily_rate.desc(),
+        "rating": avg_rating.desc(),
+    }[filters["sort"]]
+
     query = (
         db.query(Car)
-        .options(selectinload(Car.photos))
+        .outerjoin(ratings, ratings.c.car_id == Car.id)
+        .options(selectinload(Car.photos), selectinload(Car.reviews))
         .filter(Car.status == CarStatus.APPROVED, Car.host.has(User.is_active.is_(True)))
     )
+    if filters["min_rating"]:
+        query = query.filter(avg_rating >= filters["min_rating"])
     if filters["city"] in CITIES:
         query = query.filter(Car.city == filters["city"])
     if filters["q"]:
@@ -70,7 +79,7 @@ def search(request: Request, db: Session = Depends(get_db)):
             query = query.filter(Car.id.not_in(availability.busy_car_ids(start, end)))
 
     total = query.count()
-    cars = query.order_by(SORT_OPTIONS[filters["sort"]]).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).all()
+    cars = query.order_by(sort_order, Car.id.desc()).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).all()
     center = CITIES.get(filters["city"], CITIES[DEFAULT_CITY])
 
     return templates.TemplateResponse(

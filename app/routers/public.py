@@ -16,7 +16,7 @@ router = APIRouter()
 def home(request: Request, db: Session = Depends(get_db)):
     featured = (
         db.query(Car)
-        .options(selectinload(Car.photos))
+        .options(selectinload(Car.photos), selectinload(Car.reviews))
         .filter(Car.status == CarStatus.APPROVED)
         .order_by(Car.created_at.desc())
         .limit(6)

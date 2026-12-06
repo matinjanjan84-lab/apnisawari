@@ -10,7 +10,7 @@ from app.flash import flash
 from app.forms import parse_float, parse_int
 from app.models import (
     Booking, BookingStatus, Car, CarStatus, CheckStatus, ComplianceCheck, Dispute, DisputeStatus,
-    Role, User, VerificationStatus, utcnow,
+    Review, Role, User, VerificationStatus, utcnow,
 )
 from app.services import platform_settings, verification
 from app.services.notifications import notify
@@ -300,6 +300,28 @@ async def resolve_dispute(request: Request, dispute_id: int, admin: User = Depen
     db.commit()
     flash(request, f"Dispute #{dispute.id} {outcome}.")
     return RedirectResponse("/admin/disputes", status_code=303)
+
+
+# --------------------------------------------------------------------------- reviews
+@router.get("/reviews")
+def reviews(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    status = request.query_params.get("status", "all")
+    query = db.query(Review)
+    if status == "hidden":
+        query = query.filter(Review.is_hidden.is_(True))
+    elif status == "visible":
+        query = query.filter(Review.is_hidden.is_(False))
+    items = query.order_by(Review.created_at.desc()).limit(200).all()
+    return templates.TemplateResponse(request, "admin/reviews.html", {"items": items, "status": status})
+
+
+@router.post("/reviews/{review_id}/toggle-hidden")
+def toggle_review(request: Request, review_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    review = _get(db, Review, review_id)
+    review.is_hidden = not review.is_hidden
+    db.commit()
+    flash(request, f"Review #{review.id} is now {'hidden from the public' if review.is_hidden else 'visible again'}.", "info")
+    return RedirectResponse("/admin/reviews", status_code=303)
 
 
 # --------------------------------------------------------------------------- settings

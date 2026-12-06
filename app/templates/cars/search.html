@@ -29,9 +29,12 @@
           <div><label class="form-label small">Min seats</label>
             <select name="seats" class="form-select form-select-sm"><option value="">Any</option>
               {% for s in [4, 5, 7, 8] %}<option value="{{ s }}" {{ 'selected' if f.seats == s }}>{{ s }}+</option>{% endfor %}</select></div>
+          <div><label class="form-label small">Minimum rating</label>
+            <select name="min_rating" class="form-select form-select-sm"><option value="">Any</option>
+              {% for s in [4, 3, 2] %}<option value="{{ s }}" {{ 'selected' if f.min_rating == s }}>{{ s }}★ & up</option>{% endfor %}</select></div>
           <div><label class="form-label small">Sort by</label>
             <select name="sort" class="form-select form-select-sm">
-              {% for v, l in [('newest', 'Newest'), ('price_asc', 'Price: low to high'), ('price_desc', 'Price: high to low')] %}
+              {% for v, l in [('newest', 'Newest'), ('rating', 'Top rated'), ('price_asc', 'Price: low to high'), ('price_desc', 'Price: high to low')] %}
                 <option value="{{ v }}" {{ 'selected' if f.sort == v }}>{{ l }}</option>{% endfor %}</select></div>
           <button class="btn btn-brand"><i class="bi bi-search"></i> Apply</button>
           <a href="/cars" class="btn btn-link btn-sm">Reset</a>

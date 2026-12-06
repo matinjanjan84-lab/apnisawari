@@ -14,6 +14,7 @@
     <div class="col-6 col-lg-3">{{ m.stat_tile('Pending requests', stats.pending_requests, 'hourglass-split', 'warning') }}</div>
     <div class="col-6 col-lg-3">{{ m.stat_tile('Earned this month', stats.month_earnings | pkr, 'cash-stack', 'success') }}</div>
     <div class="col-6 col-lg-3">{{ m.stat_tile('Total earnings', stats.total_earnings | pkr, 'wallet2', 'primary') }}</div>
+    <div class="col-6 col-lg-3">{{ m.stat_tile('Your rating', ('%.1f ★ (%d)' % (current_user.host_rating_avg, current_user.host_rating_count)) if current_user.host_rating_avg is not none else 'No reviews yet', 'star', 'warning') }}</div>
   </div>
 
   {% if pending %}
@@ -83,6 +84,24 @@
       </table>
     </div>
   </div>
+
+  {% if recent_reviews %}
+  <div class="card shadow-sm mb-4">
+    <div class="card-header"><i class="bi bi-star"></i> Latest reviews</div>
+    <div class="card-body py-2">
+      {% for r in recent_reviews %}
+        <div class="review-card py-3">
+          <div class="d-flex justify-content-between flex-wrap gap-1">
+            <span><strong>{{ r.reviewer.first_name }}</strong> <span class="text-muted small">on {{ r.car.title }}</span></span>
+            <span class="small text-muted">{{ r.created_at | dt('%d %b %Y') }}</span>
+          </div>
+          <div class="small">Car {{ m.stars(r.car_rating) }} <span class="text-muted mx-1">·</span> You {{ m.stars(r.host_rating) }}</div>
+          {% if r.comment %}<p class="mb-0 mt-1">{{ r.comment }}</p>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
 
   {% if history %}
   <div class="card shadow-sm">

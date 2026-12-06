@@ -137,6 +137,7 @@ def dashboard(request: Request, host: User = Depends(require_host), db: Session 
             "active": by_status[BookingStatus.ACTIVE],
             "history": [b for b in bookings if b.status in (BookingStatus.COMPLETED, BookingStatus.CANCELLED, BookingStatus.REJECTED)][:15],
             "earnings_by_car": earnings_by_car,
+            "recent_reviews": [r for r in host.hosted_reviews if not r.is_hidden][:5],
         },
     )
 
