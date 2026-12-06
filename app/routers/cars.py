@@ -2,7 +2,7 @@
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import func, or_
+from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.constants import CITIES, DEFAULT_CITY, local_today
@@ -56,9 +56,13 @@ def search(request: Request, db: Session = Depends(get_db)):
         query = query.filter(avg_rating >= filters["min_rating"])
     if filters["city"] in CITIES:
         query = query.filter(Car.city == filters["city"])
-    if filters["q"]:
-        like = f"%{filters['q']}%"
-        query = query.filter(or_(Car.make.ilike(like), Car.model.ilike(like)))
+    # Every word must match something about the car, in any order: "suzuki mehran 2020", "2020 mehran".
+    for word in filters["q"].split()[:8]:
+        like = f"%{word}%"
+        query = query.filter(or_(
+            Car.make.ilike(like), Car.model.ilike(like), Car.color.ilike(like),
+            cast(Car.year, String).ilike(like),
+        ))
     if filters["min_price"]:
         query = query.filter(Car.daily_rate >= filters["min_price"])
     if filters["max_price"]:
