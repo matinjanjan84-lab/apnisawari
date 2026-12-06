@@ -209,8 +209,8 @@ class CarForm:
             errors["registration_number"] = "Enter a valid registration number, e.g. LEA-1234."
         if self.city not in CITIES:
             errors["city"] = "Select a city."
-        if len(self.address) < 5:
-            errors["address"] = "Enter the pickup address / area."
+        if len(self.address) < 3:
+            errors["address"] = "Enter the pickup address or area, e.g. E-11/4."
         if not (_in_range(self.latitude, 23.5, 37.5) and _in_range(self.longitude, 60.5, 77.5)):
             errors["latitude"] = "Pick the car's location on the map (must be inside Pakistan)."
         if not _in_range(self.daily_rate, 1000, 500000):
