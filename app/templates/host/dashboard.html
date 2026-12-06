@@ -24,7 +24,7 @@
         <div class="list-group-item d-flex flex-wrap gap-3 align-items-center">
           <div class="flex-grow-1">
             <div class="fw-semibold">{{ b.car.title }} · {{ b.start_date | d }} → {{ b.end_date | d }} ({{ b.days }} day{{ 's' if b.days > 1 }})</div>
-            <div class="small text-muted">{{ b.renter.full_name }} <i class="bi bi-patch-check-fill text-success"></i> · You earn {{ b.subtotal | pkr }}{% if b.destination_name %} · Going to {{ b.destination_name }}{% endif %}</div>
+            <div class="small text-muted">{{ b.renter.full_name }} · You earn {{ b.subtotal | pkr }}{% if b.destination_name %} · Going to {{ b.destination_name }}{% endif %}</div>
           </div>
           <a href="/bookings/{{ b.id }}" class="btn btn-sm btn-outline-secondary">Details</a>
           <form method="post" action="/bookings/{{ b.id }}/confirm">{{ m.csrf() }}<button class="btn btn-sm btn-success">Accept</button></form>

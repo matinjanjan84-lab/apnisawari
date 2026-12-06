@@ -19,7 +19,6 @@ from app.services import availability, pricing
 from app.services.notifications import notify, notify_admins
 from app.services.platform_settings import PlatformConfig
 from app.services.storage import StoredFile
-from app.services.verification import license_valid_on
 
 
 class BookingError(ValueError):
@@ -101,13 +100,9 @@ def validate_dates(start: date, end: date) -> None:
 def create(db: Session, car: Car, renter: User, req: BookingRequest, config: PlatformConfig) -> Booking:
     if not renter.is_renter:
         raise BookingError("Only renter accounts can book cars.")
-    if not renter.is_verified:
-        raise BookingError("Please complete identity & licence verification before booking.")
     if car.status != CarStatus.APPROVED or not car.host.is_active:
         raise BookingError("This car is not available for booking.")
     validate_dates(req.start_date, req.end_date)
-    if not license_valid_on(renter, req.end_date):
-        raise BookingError("Your driving licence expires before the trip ends.")
     if not availability.is_available(db, car.id, req.start_date, req.end_date):
         raise BookingError("The car is not available on the selected dates.")
     duplicate = db.query(Booking.id).filter(
