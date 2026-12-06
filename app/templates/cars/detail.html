@@ -94,7 +94,7 @@
           <span class="avatar-lg">{{ car.host.initials }}</span>
           <div class="flex-grow-1">
             <div class="fw-semibold">Hosted by {{ car.host.first_name }}
-              {% if car.host.is_verified %}<span class="badge bg-success-subtle text-success-emphasis"><i class="bi bi-patch-check-fill"></i> Verified</span>{% endif %}</div>
+</div>
             <div class="small text-muted">Member since {{ car.host.created_at | dt('%b %Y') }} · Contact details shared after booking confirmation</div>
           </div>
         </div>
@@ -128,12 +128,8 @@
 
             {% if can_book %}
               <textarea name="renter_note" rows="2" class="form-control form-control-sm mb-3" placeholder="Message to host (optional)">{{ values.renter_note }}</textarea>
-              {% if u.is_verified %}
-                <button class="btn btn-brand w-100 btn-lg">Request booking</button>
-                <p class="small text-muted text-center mt-2 mb-0">You won't be charged until the host confirms.</p>
-              {% else %}
-                <a href="/account/verification" class="btn btn-warning w-100">Verify your identity to book</a>
-              {% endif %}
+              <button class="btn btn-brand w-100 btn-lg">Request booking</button>
+              <p class="small text-muted text-center mt-2 mb-0">You won't be charged until the host confirms.</p>
             {% elif not u %}
               <a href="/auth/login?next=/cars/{{ car.id }}" class="btn btn-brand w-100">Log in to book</a>
             {% elif is_owner %}

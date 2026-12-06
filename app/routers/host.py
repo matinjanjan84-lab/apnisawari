@@ -145,16 +145,11 @@ def dashboard(request: Request, host: User = Depends(require_host), db: Session 
 # --------------------------------------------------------------------------- create / edit
 @router.get("/cars/new")
 def new_car_page(request: Request, host: User = Depends(require_host)):
-    if not host.is_verified:
-        flash(request, "Verify your identity before listing a car.", "warning")
-        return RedirectResponse("/account/verification", status_code=303)
     return _car_form_page(request, CarForm(city=host.city if host.city in CITIES else DEFAULT_CITY), {})
 
 
 @router.post("/cars/new")
 async def create_car(request: Request, host: User = Depends(require_host), db: Session = Depends(get_db)):
-    if not host.is_verified:
-        raise PermissionDenied("Verify your identity before listing a car.")
     data = await request.form()
     form = CarForm.from_form(data)
     errors = form.validate(local_today().year)

@@ -46,10 +46,6 @@
             </a>
             <ul class="dropdown-menu dropdown-menu-end">
               <li><span class="dropdown-item-text small text-muted">{{ current_user.role.label }} account</span></li>
-              {% if not current_user.is_admin %}
-                <li><a class="dropdown-item" href="/account/verification"><i class="bi bi-shield-check"></i> Verification
-                  {% if not current_user.is_verified %}<span class="badge bg-warning text-dark ms-1">!</span>{% endif %}</a></li>
-              {% endif %}
               <li><a class="dropdown-item" href="/account/profile"><i class="bi bi-person"></i> Profile</a></li>
               <li><hr class="dropdown-divider"></li>
               <li>
@@ -68,15 +64,6 @@
     </div>
   </div>
 </nav>
-
-{% if current_user and not current_user.is_verified and current_user.verification_status != VerificationStatus.PENDING %}
-  <div class="bg-warning-subtle border-bottom small py-2">
-    <div class="container"><i class="bi bi-exclamation-triangle"></i>
-      Your account is not verified yet. <a href="/account/verification" class="fw-semibold">Upload your CNIC & driving licence</a>
-      to {{ 'list cars' if current_user.is_host else 'book cars' }}.
-    </div>
-  </div>
-{% endif %}
 
 <main class="flex-grow-1 {% block main_class %}py-4{% endblock %}">
   {% if flashes %}

@@ -49,8 +49,8 @@ async def register(request: Request, db: Session = Depends(get_db)):
     db.add(user)
     db.commit()
     _login(request, user)
-    flash(request, f"Welcome to ApniSawari, {user.first_name}! Verify your identity to get started.")
-    return RedirectResponse("/account/verification", status_code=303)
+    flash(request, f"Welcome to ApniSawari, {user.first_name}!")
+    return RedirectResponse("/dashboard", status_code=303)
 
 
 @router.get("/login")

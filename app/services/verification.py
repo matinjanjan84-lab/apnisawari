@@ -107,7 +107,6 @@ def vehicle_auto_checks(car: Car) -> list[CheckResult]:
             1990 <= car.year <= current_year + 1,
             f"Between 1990 and {current_year + 1}",
         ),
-        CheckResult("Host identity verified", car.host.is_verified, "Host must pass identity verification"),
     ]
 
 

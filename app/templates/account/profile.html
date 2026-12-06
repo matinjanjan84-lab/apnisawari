@@ -9,7 +9,7 @@
         <span class="avatar-lg">{{ current_user.initials }}</span>
         <div>
           <h1 class="h4 mb-0">{{ current_user.full_name }}</h1>
-          <div class="text-muted small">{{ current_user.email }} · {{ current_user.role.label }} · {{ m.status_badge(current_user.verification_status) if not current_user.is_admin }}</div>
+          <div class="text-muted small">{{ current_user.email }} · {{ current_user.role.label }}</div>
         </div>
       </div>
       <form method="post" action="/account/profile" novalidate>
