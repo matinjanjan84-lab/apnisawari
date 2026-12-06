@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Create account{% endblock %}
+{% block content %}
+<div class="container" style="max-width: 620px">
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-1">Create your account</h1>
+      <p class="text-muted small mb-4">You'll verify your CNIC and driving licence in the next step.</p>
+      <form method="post" action="/auth/register" novalidate>
+        {{ m.csrf() }}
+        <div class="row g-2 mb-4">
+          {% for value, icon, title, text in [('renter', 'person-walking', 'I want to rent', 'Book verified cars for commutes, trips or business.'),
+                                             ('host', 'key', 'I want to list my car', 'Earn from your idle car with verified renters.')] %}
+          <div class="col-sm-6">
+            <input type="radio" class="btn-check" name="role" id="role-{{ value }}" value="{{ value }}" {{ 'checked' if form.role == value }}>
+            <label class="btn btn-outline-brand w-100 h-100 text-start p-3" for="role-{{ value }}">
+              <i class="bi bi-{{ icon }} fs-4"></i><div class="fw-semibold">{{ title }}</div><div class="small opacity-75">{{ text }}</div>
+            </label>
+          </div>
+          {% endfor %}
+          {{ m.field_error(errors, 'role') }}
+        </div>
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label">Full name (as on CNIC)</label>
+            <input name="full_name" value="{{ form.full_name }}" class="form-control{{ m.invalid(errors, 'full_name') }}" required>
+            {{ m.field_error(errors, 'full_name') }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">E-mail</label>
+            <input type="email" name="email" value="{{ form.email }}" class="form-control{{ m.invalid(errors, 'email') }}" required autocomplete="email">
+            {{ m.field_error(errors, 'email') }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Mobile number</label>
+            <input name="phone" value="{{ form.phone }}" class="form-control{{ m.invalid(errors, 'phone') }}" placeholder="03001234567" required>
+            {{ m.field_error(errors, 'phone') }}
+            <div class="form-text">Never shown to others until a booking is confirmed.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label">City</label>
+            <select name="city" class="form-select{{ m.invalid(errors, 'city') }}">{{ m.city_options(form.city) }}</select>
+            {{ m.field_error(errors, 'city') }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Password</label>
+            <input type="password" name="password" class="form-control{{ m.invalid(errors, 'password') }}" required autocomplete="new-password">
+            {{ m.field_error(errors, 'password') }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Confirm password</label>
+            <input type="password" name="confirm_password" class="form-control{{ m.invalid(errors, 'confirm_password') }}" required autocomplete="new-password">
+            {{ m.field_error(errors, 'confirm_password') }}
+          </div>
+        </div>
+        <button class="btn btn-brand w-100 mt-4">Create account</button>
+      </form>
+      <p class="text-center small mt-4 mb-0">Already have an account? <a href="/auth/login">Log in</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

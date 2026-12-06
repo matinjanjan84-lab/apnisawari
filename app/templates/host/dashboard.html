@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Host dashboard{% endblock %}
+{% block head %}{{ m.leaflet_head() }}{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div><h1 class="h3 mb-0">Host dashboard</h1><div class="text-muted">Salaam, {{ current_user.first_name }}! Here's how your fleet is doing.</div></div>
+    <a href="/host/cars/new" class="btn btn-brand"><i class="bi bi-plus-lg"></i> List a car</a>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">{{ m.stat_tile('Live listings', stats.listed, 'car-front') }}</div>
+    <div class="col-6 col-lg-3">{{ m.stat_tile('Pending requests', stats.pending_requests, 'hourglass-split', 'warning') }}</div>
+    <div class="col-6 col-lg-3">{{ m.stat_tile('Earned this month', stats.month_earnings | pkr, 'cash-stack', 'success') }}</div>
+    <div class="col-6 col-lg-3">{{ m.stat_tile('Total earnings', stats.total_earnings | pkr, 'wallet2', 'primary') }}</div>
+  </div>
+
+  {% if pending %}
+  <div class="card shadow-sm mb-4 border-warning">
+    <div class="card-header bg-warning-subtle"><i class="bi bi-bell"></i> Booking requests awaiting your response</div>
+    <div class="list-group list-group-flush">
+      {% for b in pending %}
+        <div class="list-group-item d-flex flex-wrap gap-3 align-items-center">
+          <div class="flex-grow-1">
+            <div class="fw-semibold">{{ b.car.title }} · {{ b.start_date | d }} → {{ b.end_date | d }} ({{ b.days }} day{{ 's' if b.days > 1 }})</div>
+            <div class="small text-muted">{{ b.renter.full_name }} <i class="bi bi-patch-check-fill text-success"></i> · You earn {{ b.subtotal | pkr }}{% if b.destination_name %} · Going to {{ b.destination_name }}{% endif %}</div>
+          </div>
+          <a href="/bookings/{{ b.id }}" class="btn btn-sm btn-outline-secondary">Details</a>
+          <form method="post" action="/bookings/{{ b.id }}/confirm">{{ m.csrf() }}<button class="btn btn-sm btn-success">Accept</button></form>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="row g-4 mb-4">
+    <div class="col-lg-7">
+      <div class="card shadow-sm h-100">
+        <div class="card-header d-flex justify-content-between"><span><i class="bi bi-broadcast"></i> Live vehicle tracking</span><span class="badge bg-primary">{{ stats.active_trips }} active</span></div>
+        <div class="card-body"><div id="fleetMap" class="map"></div>
+          <p class="small text-muted mt-2 mb-0">Positions come from the renter's phone while they share location during an active trip.</p></div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card shadow-sm h-100">
+        <div class="card-header"><i class="bi bi-calendar-check"></i> Upcoming & active trips</div>
+        <div class="list-group list-group-flush">
+          {% for b in active + upcoming %}
+            <a href="/bookings/{{ b.id }}" class="list-group-item list-group-item-action">
+              <div class="d-flex justify-content-between"><strong>{{ b.car.title }}</strong>{{ m.status_badge(b.status) }}</div>
+              <div class="small text-muted">{{ b.renter.full_name }} · {{ b.start_date | d }} → {{ b.end_date | d }}</div>
+              {% if b.status == BookingStatus.CONFIRMED and not b.pickup_log %}<div class="small text-danger"><i class="bi bi-camera-video"></i> Handover video required</div>{% endif %}
+            </a>
+          {% else %}
+            <div class="list-group-item">{{ m.empty_state('calendar', 'No upcoming trips.') }}</div>
+          {% endfor %}
+        </div>
+        <div class="card-footer small text-muted">Upcoming earnings: <strong>{{ stats.upcoming_earnings | pkr }}</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-header"><i class="bi bi-car-front"></i> My cars</div>
+    <div class="table-responsive">
+      <table class="table mb-0">
+        <thead class="small text-muted"><tr><th>Car</th><th>Reg. no.</th><th>Rate/day</th><th>Status</th><th>Earned</th><th></th></tr></thead>
+        <tbody>
+          {% for c in cars %}
+            <tr>
+              <td><div class="d-flex align-items-center gap-2"><img src="{{ c.cover_url }}" width="64" height="40" class="rounded object-fit-cover" alt=""><div><div class="fw-semibold">{{ c.title }}</div><div class="small text-muted">{{ c.city }}</div></div></div></td>
+              <td>{{ c.registration_number }}</td>
+              <td>{{ c.daily_rate | pkr }}</td>
+              <td>{{ m.status_badge(c.status) }}</td>
+              <td>{{ earnings_by_car.get(c.id, 0) | pkr }}</td>
+              <td class="text-end"><a href="/host/cars/{{ c.id }}" class="btn btn-sm btn-outline-brand">Manage</a></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6">{{ m.empty_state('car-front', 'You have not listed any cars yet.') }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if history %}
+  <div class="card shadow-sm">
+    <div class="card-header"><i class="bi bi-clock-history"></i> Recent history</div>
+    <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead class="small text-muted"><tr><th>#</th><th>Car</th><th>Renter</th><th>Dates</th><th>Your earnings</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for b in history %}
+            <tr><td>{{ m.booking_row_link(b) }}</td><td>{{ b.car.title }}</td><td>{{ b.renter.full_name }}</td>
+              <td class="small">{{ b.start_date | d }} → {{ b.end_date | d }}</td><td>{{ b.subtotal | pkr }}</td><td>{{ m.status_badge(b.status) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+{{ m.leaflet_scripts() }}
+<script src="/static/js/tracking.js"></script>
+<script>
+  ApniTracking.watchFleet(document.getElementById("fleetMap"), "/api/host/fleet", {{ CITIES.get(current_user.city, CITIES['Lahore']) | list | tojson }});
+</script>
+{% endblock %}

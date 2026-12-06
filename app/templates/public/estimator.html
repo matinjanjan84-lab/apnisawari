@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Fuel & trip cost estimator{% endblock %}
+{% block head %}{{ m.leaflet_head() }}{% endblock %}
+{% block content %}
+<div class="container">
+  <h1 class="h3 mb-1">Fuel & trip cost estimator</h1>
+  <p class="text-muted">Plan your trip: pick a start and destination on the map, choose a car, and see the expected fuel and rental cost.</p>
+
+  <form id="estimator" class="row g-4" onsubmit="return false">
+    <div class="col-lg-7">
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <div class="btn-group mb-2" role="group">
+            <input type="radio" class="btn-check" name="map_mode" id="mm-pickup" value="pickup">
+            <label class="btn btn-outline-success btn-sm" for="mm-pickup"><i class="bi bi-geo-alt"></i> Set start</label>
+            <input type="radio" class="btn-check" name="map_mode" id="mm-dest" value="destination" checked>
+            <label class="btn btn-outline-danger btn-sm" for="mm-dest"><i class="bi bi-flag"></i> Set destination</label>
+          </div>
+          <div id="map" class="map map-lg"></div>
+          <div class="row g-2 mt-2 small">
+            <div class="col-md-6"><input class="form-control form-control-sm" name="pickup_address" placeholder="Start (click the map)" readonly></div>
+            <div class="col-md-6"><input class="form-control form-control-sm" name="destination_name" placeholder="Destination (click the map)" readonly></div>
+          </div>
+          <input type="hidden" name="pickup_latitude"><input type="hidden" name="pickup_longitude">
+          <input type="hidden" name="destination_latitude"><input type="hidden" name="destination_longitude">
+          <div class="small text-muted mt-2" data-est="distance_note"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card shadow-sm mb-3">
+        <div class="card-header">Vehicle</div>
+        <div class="card-body row g-3">
+          <div class="col-12">
+            <label class="form-label small">Listed car (optional)</label>
+            <select name="car_id" id="car_id" class="form-select">
+              <option value="">— Enter specs manually —</option>
+              {% for c in cars %}<option value="{{ c.id }}" {{ 'selected' if c.id == selected_car_id }}>{{ c.title }} · {{ c.city }} · {{ c.daily_rate | pkr }}/day</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-6 manual-spec"><label class="form-label small">Engine (cc)</label><input type="number" name="engine_cc" class="form-control" value="1300" min="600" max="8000"></div>
+          <div class="col-6 manual-spec"><label class="form-label small">Fuel</label>
+            <select name="fuel_type" class="form-select">{% for f in FuelType %}<option value="{{ f.value }}">{{ f.label }}</option>{% endfor %}</select></div>
+          <div class="col-12 manual-spec"><label class="form-label small">Fuel average km/l (optional)</label><input type="number" step="0.1" name="kmpl" class="form-control" placeholder="Estimated from engine size if empty"></div>
+          <div class="col-6 rental-only"><label class="form-label small">Pickup date</label><input type="date" name="start_date" id="es" class="form-control" min="{{ today().isoformat() }}" data-date-start="#ee"></div>
+          <div class="col-6 rental-only"><label class="form-label small">Return date</label><input type="date" name="end_date" id="ee" class="form-control" min="{{ today().isoformat() }}"></div>
+        </div>
+      </div>
+
+      <div class="card shadow-sm mb-3">
+        <div class="card-header">Trip</div>
+        <div class="card-body row g-3">
+          <div class="col-6"><label class="form-label small">One-way distance (km)</label><input type="number" step="0.1" min="0" name="distance_km" class="form-control" placeholder="Auto from map"></div>
+          <div class="col-6"><label class="form-label small">Local driving / day (km)</label><input type="number" min="0" name="local_km_per_day" class="form-control" value="0"></div>
+          <div class="col-12 form-check ms-2"><input class="form-check-input" type="checkbox" name="round_trip" id="rt" checked><label class="form-check-label" for="rt">Round trip</label></div>
+        </div>
+      </div>
+
+      <div class="card shadow-sm border-success" data-est-box>
+        <div class="card-body">
+          <div data-est-rental class="d-none">
+            <div class="estimate-line"><span data-est="days"></span><span data-est="subtotal"></span></div>
+            <div class="estimate-line"><span data-est="fee_label"></span><span data-est="fee"></span></div>
+          </div>
+          <div class="estimate-line"><span>Estimated fuel (<span data-est="fuel_type"></span>)</span><span data-est="fuel_cost">Rs 0</span></div>
+          <div class="small text-muted" data-est="fuel_detail"></div>
+          <div class="small text-muted">Fuel average: <span data-est="kmpl"></span></div>
+          <div class="estimate-line estimate-total"><span>Estimated total</span><span data-est="grand_total">Rs 0</span></div>
+          <div class="small text-muted mt-2">
+            Current prices per litre: {% for f, p in fuel_prices.items() if f.value != 'hybrid' %}{{ f.label }} {{ p | pkr }}{{ ', ' if not loop.last }}{% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+{{ m.leaflet_scripts() }}
+<script src="/static/js/estimator.js"></script>
+<script>
+  (function () {
+    const root = document.getElementById("estimator");
+    const carSelect = document.getElementById("car_id");
+    const toggle = () => {
+      const hasCar = !!carSelect.value;
+      root.querySelectorAll(".manual-spec").forEach((el) => el.classList.toggle("d-none", hasCar));
+      root.querySelectorAll(".rental-only").forEach((el) => el.classList.toggle("d-none", !hasCar));
+    };
+    carSelect.addEventListener("change", toggle);
+    toggle();
+    // A manually typed distance overrides the map route; clearing it falls back to the map.
+    new TripEstimator(root, { mapEl: document.getElementById("map"), center: {{ CITIES['Lahore'] | list | tojson }} });
+  })();
+</script>
+{% endblock %}

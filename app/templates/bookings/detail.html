@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Booking #{{ booking.id }}{% endblock %}
+{% block head %}{{ m.leaflet_head() }}{% endblock %}
+
+{% macro handover_card(log, title) -%}
+  <div class="border rounded p-3 mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <strong><i class="bi bi-camera-video"></i> {{ title }}</strong>
+      {% if log.acknowledged_at %}<span class="badge bg-success">Accepted by renter {{ log.acknowledged_at | dt }}</span>{% endif %}
+    </div>
+    <video src="/files/handovers/{{ log.id }}" controls preload="metadata" class="w-100 rounded bg-dark" style="max-height: 360px"></video>
+    <div class="row small text-muted mt-2 g-1">
+      <div class="col-sm-6"><i class="bi bi-clock"></i> Uploaded {{ log.uploaded_at | dt }} (server time)</div>
+      <div class="col-sm-6"><i class="bi bi-person"></i> Recorded by {{ log.recorded_by.full_name }}</div>
+      <div class="col-sm-6"><i class="bi bi-speedometer"></i> Odometer: {{ log.odometer_km ~ ' km' if log.odometer_km is not none else '—' }}</div>
+      <div class="col-sm-6"><i class="bi bi-fuel-pump"></i> Fuel: {{ log.fuel_level or '—' }}</div>
+      <div class="col-12 text-truncate" title="{{ log.video_sha256 }}"><i class="bi bi-fingerprint"></i> SHA-256 {{ log.video_sha256 }} · {{ log.video_size | filesize }}</div>
+      {% if log.notes %}<div class="col-12"><i class="bi bi-card-text"></i> {{ log.notes }}</div>{% endif %}
+    </div>
+  </div>
+{%- endmacro %}
+
+{% macro handover_form(kind, button) -%}
+  <form method="post" action="/bookings/{{ booking.id }}/handover/{{ kind }}" enctype="multipart/form-data">
+    {{ m.csrf() }}
+    <div data-handover-recorder data-label="ApniSawari #{{ booking.id }} {{ car.registration_number }} {{ kind | upper }}">
+      <div class="recorder-stage mb-2">
+        <span class="rec-indicator d-none">● REC</span>
+        <video class="preview" muted playsinline style="position:absolute;width:1px;height:1px;opacity:0"></video>
+        <canvas class="d-none"></canvas>
+        <video class="playback d-none" controls playsinline></video>
+      </div>
+      <div class="d-flex gap-2 mb-2">
+        <button type="button" class="btn btn-danger" data-action="start"><i class="bi bi-record-circle"></i> Record walk-around</button>
+        <button type="button" class="btn btn-dark d-none" data-action="stop"><i class="bi bi-stop-fill"></i> Stop</button>
+      </div>
+      <div class="small text-muted mb-3" data-status>Recording adds a burned-in date/time stamp. Cover all four sides, wheels, roof, interior and dashboard.</div>
+    </div>
+    <label class="form-label small">…or attach a video recorded with your phone camera (max {{ max_video_mb }} MB)</label>
+    <input type="file" name="video" accept="video/*" capture="environment" class="form-control form-control-sm mb-3" required>
+    <input type="hidden" name="client_recorded_at">
+    <div class="row g-2 mb-3">
+      <div class="col-6"><label class="form-label small">Odometer (km)</label><input type="number" name="odometer_km" min="0" class="form-control form-control-sm"></div>
+      <div class="col-6"><label class="form-label small">Fuel level</label>
+        <select name="fuel_level" class="form-select form-select-sm"><option value="">—</option>{% for f in fuel_levels %}<option>{{ f }}</option>{% endfor %}</select></div>
+      <div class="col-12"><textarea name="notes" rows="2" class="form-control form-control-sm" placeholder="Existing scratches, dents or remarks"></textarea></div>
+    </div>
+    <button class="btn btn-brand w-100"><i class="bi bi-cloud-upload"></i> {{ button }}</button>
+  </form>
+{%- endmacro %}
+
+{% block content %}
+{% set b = booking %}
+{% set S = BookingStatus %}
+{% set other = car.host if role == 'renter' else b.renter %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+    <div>
+      <a href="/dashboard" class="small"><i class="bi bi-arrow-left"></i> Dashboard</a>
+      <h1 class="h3 mb-0">Booking #{{ b.id }} · {{ car.title }}</h1>
+      <div class="text-muted small">Requested {{ b.created_at | dt }} · {{ m.status_badge(b.status) }}</div>
+    </div>
+    {% if b.can_call and role != 'admin' %}
+      <div class="d-flex gap-2">
+        <a href="/bookings/{{ b.id }}/call?video=0" class="btn btn-outline-brand"><i class="bi bi-telephone"></i> Voice call</a>
+        <a href="/bookings/{{ b.id }}/call?video=1" class="btn btn-brand"><i class="bi bi-camera-video"></i> Video call</a>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+
+      {# ---------------- next action panel ---------------- #}
+      {% if role == 'host' and b.status == S.PENDING %}
+        <div class="card shadow-sm border-warning mb-4">
+          <div class="card-body">
+            <h2 class="h5">{{ b.renter.full_name }} wants to book your car</h2>
+            {% if b.renter_note %}<blockquote class="border-start ps-3 text-muted">“{{ b.renter_note }}”</blockquote>{% endif %}
+            <div class="d-flex flex-wrap gap-2">
+              <form method="post" action="/bookings/{{ b.id }}/confirm">{{ m.csrf() }}<button class="btn btn-success"><i class="bi bi-check-lg"></i> Accept booking</button></form>
+              <form method="post" action="/bookings/{{ b.id }}/reject" class="d-flex gap-2">{{ m.csrf() }}
+                <input name="reason" class="form-control" placeholder="Reason (optional)">
+                <button class="btn btn-outline-danger text-nowrap" data-confirm="Decline this request?">Decline</button></form>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+
+      {% if b.status == S.CONFIRMED %}
+        <div class="card shadow-sm border-info mb-4">
+          <div class="card-header bg-info-subtle"><i class="bi bi-key"></i> Handover protocol</div>
+          <div class="card-body">
+            {% if b.pickup_log %}{{ handover_card(b.pickup_log, 'Pickup condition video') }}{% endif %}
+            {% if role == 'host' %}
+              {% if not b.pickup_log %}
+                <div class="alert alert-warning small"><i class="bi bi-exclamation-triangle"></i> <strong>Mandatory:</strong> before handing over the keys, record a timestamped walk-around video of the car. The renter can't start the trip without it.</div>
+                {{ handover_form('pickup', 'Upload pickup video') }}
+              {% else %}
+                <p class="small text-muted mb-2">Waiting for the renter to review the video and accept the handover.</p>
+                <details><summary class="small">Re-record the video</summary><div class="mt-3">{{ handover_form('pickup', 'Replace pickup video') }}</div></details>
+              {% endif %}
+            {% elif role == 'renter' %}
+              {% if b.pickup_log %}
+                <p class="small">Watch the video carefully. By accepting, you confirm the car's condition matches the recording.</p>
+                <form method="post" action="/bookings/{{ b.id }}/start">{{ m.csrf() }}
+                  <button class="btn btn-success w-100 btn-lg" data-confirm="Confirm the car's condition matches the video and start your trip?"><i class="bi bi-play-circle"></i> Accept handover & start trip</button></form>
+              {% else %}
+                <p class="mb-0 small text-muted"><i class="bi bi-hourglass-split"></i> When you meet the host, they will record the car's condition on video. You'll then accept it here to start the trip.</p>
+              {% endif %}
+            {% else %}
+              {% if not b.pickup_log %}<p class="small text-muted mb-0">Pickup video not yet recorded.</p>{% endif %}
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+
+      {% if b.status == S.ACTIVE %}
+        <div class="card shadow-sm border-primary mb-4">
+          <div class="card-header bg-primary-subtle d-flex justify-content-between"><span><i class="bi bi-broadcast"></i> Live trip</span><span class="small" data-last-seen></span></div>
+          <div class="card-body">
+            <div id="liveMap" class="map mb-3"></div>
+            {% if role == 'renter' %}
+              <div class="row g-2">
+                <div class="col-md-6"><button type="button" id="shareBtn" class="btn btn-outline-brand w-100"><i class="bi bi-broadcast"></i> Share live location with host</button></div>
+                <div class="col-md-6">
+                  {% set nav_lat = b.dropoff_latitude or b.pickup_latitude %}{% set nav_lng = b.dropoff_longitude or b.pickup_longitude %}
+                  {% if b.destination_latitude %}
+                    <a target="_blank" rel="noopener" class="btn btn-primary w-100" href="https://www.google.com/maps/dir/?api=1&destination={{ b.destination_latitude }},{{ b.destination_longitude }}"><i class="bi bi-sign-turn-right"></i> Navigate to destination</a>
+                  {% endif %}
+                  <a target="_blank" rel="noopener" class="btn btn-outline-primary w-100 mt-2" href="https://www.google.com/maps/dir/?api=1&destination={{ nav_lat }},{{ nav_lng }}"><i class="bi bi-arrow-return-left"></i> Navigate to drop-off</a>
+                </div>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+        <div class="card shadow-sm mb-4">
+          <div class="card-header"><i class="bi bi-camera-video"></i> Handover records</div>
+          <div class="card-body">
+            {% if b.pickup_log %}{{ handover_card(b.pickup_log, 'Pickup condition video') }}{% endif %}
+            {% if role == 'host' %}
+              {% if b.return_log %}
+                {{ handover_card(b.return_log, 'Return condition video') }}
+                <form method="post" action="/bookings/{{ b.id }}/complete">{{ m.csrf() }}
+                  <button class="btn btn-success w-100" data-confirm="Mark this trip as completed?"><i class="bi bi-flag"></i> Complete trip</button></form>
+              {% else %}
+                <h3 class="h6 mt-2">Car returned? Record its condition</h3>
+                {{ handover_form('return', 'Upload return video') }}
+              {% endif %}
+            {% elif b.return_log %}
+              {{ handover_card(b.return_log, 'Return condition video') }}
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+
+      {% if b.status == S.COMPLETED and (b.pickup_log or b.return_log) %}
+        <div class="card shadow-sm mb-4">
+          <div class="card-header"><i class="bi bi-camera-video"></i> Handover records</div>
+          <div class="card-body">
+            {% if b.pickup_log %}{{ handover_card(b.pickup_log, 'Pickup condition video') }}{% endif %}
+            {% if b.return_log %}{{ handover_card(b.return_log, 'Return condition video') }}{% endif %}
+          </div>
+        </div>
+      {% endif %}
+
+      {% if b.status in (S.REJECTED, S.CANCELLED) and b.host_note %}
+        <div class="alert alert-secondary">{{ b.host_note }}</div>
+      {% endif %}
+
+      {# ---------------- trip details ---------------- #}
+      <div class="card shadow-sm mb-4">
+        <div class="card-header"><i class="bi bi-geo"></i> Pickup & drop-off</div>
+        <div class="card-body">
+          <div id="routeMap" class="map map-sm mb-3"></div>
+          <div class="row small g-2">
+            <div class="col-md-4"><span class="text-success fw-semibold">Pickup</span><br>{{ b.pickup_address or '—' }}</div>
+            <div class="col-md-4"><span class="text-primary fw-semibold" style="color:#6f42c1!important">Drop-off</span><br>{{ b.dropoff_address or b.pickup_address or '—' }}</div>
+            <div class="col-md-4"><span class="text-danger fw-semibold">Destination</span><br>{{ b.destination_name or '—' }}</div>
+          </div>
+        </div>
+      </div>
+
+      {# ---------------- disputes ---------------- #}
+      {% if b.disputes or (role != 'admin' and b.status in (S.ACTIVE, S.COMPLETED)) %}
+      <div class="card shadow-sm mb-4">
+        <div class="card-header"><i class="bi bi-exclamation-octagon"></i> Disputes</div>
+        <div class="card-body">
+          {% for d in b.disputes %}
+            <div class="border rounded p-3 mb-3">
+              <div class="d-flex justify-content-between"><strong>{{ d.category }}</strong>{{ m.status_badge(d.status) }}</div>
+              <div class="small text-muted mb-2">Raised by {{ d.raised_by.full_name }} · {{ d.created_at | dt }}</div>
+              <p class="mb-1">{{ d.description }}</p>
+              {% if d.resolution %}<div class="alert alert-light small mb-0 mt-2"><strong>Resolution:</strong> {{ d.resolution }}</div>{% endif %}
+            </div>
+          {% endfor %}
+          {% if role != 'admin' and b.status in (S.ACTIVE, S.COMPLETED) and not b.open_dispute %}
+            <details>
+              <summary class="small">Report a problem with this trip</summary>
+              <form method="post" action="/bookings/{{ b.id }}/dispute" class="mt-3">
+                {{ m.csrf() }}
+                <select name="category" class="form-select form-select-sm mb-2" required>
+                  {% for c in dispute_categories %}<option>{{ c }}</option>{% endfor %}</select>
+                <textarea name="description" rows="3" minlength="15" class="form-control form-control-sm mb-2" placeholder="Describe what happened. Our team will compare it with the handover videos." required></textarea>
+                <button class="btn btn-sm btn-outline-danger">Submit dispute</button>
+              </form>
+            </details>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    {# ---------------- sidebar ---------------- #}
+    <div class="col-lg-4">
+      <div class="card shadow-sm mb-4">
+        <img src="{{ car.cover_url }}" class="card-img-top object-fit-cover" style="height: 160px" alt="">
+        <div class="card-body">
+          <a href="/cars/{{ car.id }}" class="fw-semibold">{{ car.title }}</a>
+          <div class="small text-muted">{{ car.registration_number }} · {{ car.transmission | label }} · {{ car.fuel_type | label }}</div>
+        </div>
+      </div>
+
+      <div class="card shadow-sm mb-4">
+        <div class="card-header">Cost breakdown</div>
+        <div class="card-body small">
+          <div class="estimate-line"><span>{{ b.daily_rate | pkr }} × {{ b.days }} day{{ 's' if b.days > 1 }}</span><span>{{ b.subtotal | pkr }}</span></div>
+          <div class="estimate-line"><span>Service fee ({{ '%g' % b.service_fee_percent }}%)</span><span>{{ b.service_fee | pkr }}</span></div>
+          <div class="estimate-line fw-semibold"><span>Rental total</span><span>{{ b.total_amount | pkr }}</span></div>
+          {% if b.estimated_fuel_cost is not none %}
+            <div class="estimate-line"><span>Est. fuel ({{ b.estimated_distance_km }} km, {{ b.estimated_fuel_litres }} L)</span><span>{{ b.estimated_fuel_cost | pkr }}</span></div>
+          {% endif %}
+          <div class="estimate-line estimate-total"><span>Estimated trip cost</span><span>{{ b.estimated_trip_total | pkr }}</span></div>
+          {% if role == 'host' %}<div class="text-success mt-2">Your earnings: <strong>{{ b.subtotal | pkr }}</strong></div>{% endif %}
+          <div class="text-muted mt-2">Dates: {{ b.start_date | d }} → {{ b.end_date | d }}</div>
+        </div>
+      </div>
+
+      <div class="card shadow-sm mb-4">
+        <div class="card-header">{{ 'Your host' if role == 'renter' else ('Renter' if role == 'host' else 'Parties') }}</div>
+        <div class="card-body small">
+          {% for label, person in ([('Host', car.host), ('Renter', b.renter)] if role == 'admin' else [('', other)]) %}
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <span class="avatar-sm">{{ person.initials }}</span>
+              <div>
+                <div class="fw-semibold">{{ label ~ ': ' if label }}{{ person.full_name }} {% if person.is_verified %}<i class="bi bi-patch-check-fill text-success" title="Verified"></i>{% endif %}</div>
+                <div class="text-muted"><i class="bi bi-telephone"></i> {{ person.phone if (b.contact_details_visible or role == 'admin') else person.masked_phone }}</div>
+              </div>
+            </div>
+          {% endfor %}
+          {% if not b.contact_details_visible and role != 'admin' %}<div class="text-muted">Phone numbers are revealed once the booking is confirmed. Use in-app calling until then.</div>{% endif %}
+        </div>
+      </div>
+
+      <div class="card shadow-sm mb-4">
+        <div class="card-header">Timeline</div>
+        <div class="card-body">
+          {% set steps = [
+            ('Requested', b.created_at, true),
+            ('Confirmed by host', b.confirmed_at, b.confirmed_at is not none),
+            ('Handover video recorded', b.pickup_log.uploaded_at if b.pickup_log else none, b.pickup_log is not none),
+            ('Trip started', b.started_at, b.started_at is not none),
+            ('Return video recorded', b.return_log.uploaded_at if b.return_log else none, b.return_log is not none),
+            ('Completed', b.completed_at, b.completed_at is not none),
+          ] %}
+          <ul class="timeline small">
+            {% for name, when, done in steps %}
+              <li class="{{ 'done' if done }}"><span class="dot"></span>{{ name }}{% if when %}<div class="text-muted">{{ when | dt }}</div>{% endif %}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+
+      {% if role != 'admin' and (b.status == S.PENDING or (b.status == S.CONFIRMED and not b.pickup_log)) %}
+        <form method="post" action="/bookings/{{ b.id }}/cancel" class="card shadow-sm card-body">
+          {{ m.csrf() }}
+          <input name="reason" class="form-control form-control-sm mb-2" placeholder="Reason for cancelling (optional)">
+          <button class="btn btn-outline-danger btn-sm" data-confirm="Cancel this booking?"><i class="bi bi-x-circle"></i> Cancel booking</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ m.leaflet_scripts() }}
+<script src="/static/js/handover.js"></script>
+<script src="/static/js/tracking.js"></script>
+<script>
+  (function () {
+    const pts = {
+      pickup: {{ [booking.pickup_latitude, booking.pickup_longitude] | tojson if booking.pickup_latitude is not none else 'null' }},
+      dropoff: {{ [booking.dropoff_latitude, booking.dropoff_longitude] | tojson if booking.dropoff_latitude is not none else 'null' }},
+      destination: {{ [booking.destination_latitude, booking.destination_longitude] | tojson if booking.destination_latitude is not none else 'null' }},
+    };
+    const center = pts.pickup || [{{ car.latitude }}, {{ car.longitude }}];
+    const routeMap = ApniMap.create(document.getElementById("routeMap"), center, 12);
+    const bounds = [];
+    Object.entries(pts).forEach(([k, p]) => {
+      if (!p) return;
+      bounds.push(p);
+      L.marker(p, { icon: ApniMap.pin(ApniMap.COLORS[k]) }).addTo(routeMap).bindTooltip(k[0].toUpperCase() + k.slice(1));
+    });
+    if (bounds.length > 1) routeMap.fitBounds(bounds, { padding: [30, 30] });
+
+    const liveEl = document.getElementById("liveMap");
+    if (liveEl) {
+      const map = ApniTracking.watchTrip(liveEl, {{ booking.id }}, center);
+      const btn = document.getElementById("shareBtn");
+      if (btn) {
+        let me = null;
+        new ApniTracking.LocationSharer(btn, {{ booking.id }}, (p) => {
+          if (!me) me = L.circleMarker([p.lat, p.lng], { radius: 8, color: "#fff", fillColor: "#0d6efd", fillOpacity: 1, weight: 3 }).addTo(map);
+          me.setLatLng([p.lat, p.lng]);
+        });
+      }
+    }
+  })();
+</script>
+{% endblock %}

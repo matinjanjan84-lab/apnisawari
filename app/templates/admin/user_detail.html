@@ -1,0 +1,97 @@
+{% extends "admin/_layout.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}{{ user.full_name }}{% endblock %}
+{% block admin_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+  <div class="d-flex align-items-center gap-3">
+    <span class="avatar-lg">{{ user.initials }}</span>
+    <div>
+      <h1 class="h3 mb-0">{{ user.full_name }}</h1>
+      <div class="text-muted small">{{ user.role.label }} · {{ user.email }} · {{ user.phone }} · {{ user.city }} · joined {{ user.created_at | dt('%d %b %Y') }}</div>
+      <div>{{ m.status_badge(user.verification_status) }} {% if not user.is_active %}<span class="badge bg-danger">Suspended</span>{% endif %}</div>
+    </div>
+  </div>
+  {% if not user.is_admin %}
+  <form method="post" action="/admin/users/{{ user.id }}/toggle-active">{{ m.csrf() }}
+    <button class="btn btn-sm {{ 'btn-outline-danger' if user.is_active else 'btn-success' }}" data-confirm="{{ 'Suspend' if user.is_active else 'Reactivate' }} this account?">
+      {{ 'Suspend account' if user.is_active else 'Reactivate account' }}</button></form>
+  {% endif %}
+</div>
+
+{% if user.verification_note %}<div class="alert alert-secondary small">Last note: {{ user.verification_note }}</div>{% endif %}
+
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header">Identity documents</div>
+      <div class="card-body">
+        <dl class="row small mb-3">
+          <dt class="col-sm-4">CNIC</dt><dd class="col-sm-8">{{ user.cnic_number or '—' }}</dd>
+          <dt class="col-sm-4">Licence no.</dt><dd class="col-sm-8">{{ user.license_number or '—' }}</dd>
+          <dt class="col-sm-4">Licence expiry</dt><dd class="col-sm-8">{{ user.license_expiry | d }}</dd>
+        </dl>
+        <div class="row g-3">
+          {% for doc_type in [DocumentType.CNIC_FRONT, DocumentType.CNIC_BACK, DocumentType.DRIVING_LICENSE] %}
+            {% set doc = user.document(doc_type) %}
+            <div class="col-md-4">
+              <div class="small fw-semibold mb-1">{{ doc_type.label }}</div>
+              {% if doc %}
+                <a href="/files/documents/{{ doc.id }}" target="_blank">
+                  {% if doc.is_pdf %}<div class="doc-thumb d-flex align-items-center justify-content-center"><i class="bi bi-file-earmark-pdf fs-1 text-danger"></i></div>
+                  {% else %}<img src="/files/documents/{{ doc.id }}" class="doc-thumb" alt="{{ doc_type.label }}">{% endif %}
+                </a>
+                <div class="small text-muted">{{ doc.uploaded_at | dt }}</div>
+              {% else %}
+                <div class="doc-thumb d-flex align-items-center justify-content-center text-muted small">Not uploaded</div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    {% set run_url = '/admin/users/%d/run-checks' % user.id %}
+    {% include "admin/_checks.html" %}
+  </div>
+
+  <div class="col-xl-5">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header">Automated checks</div>
+      <div class="card-body py-2">{{ m.check_list(auto_checks) }}</div>
+    </div>
+
+    {% if not user.is_admin and user.verification_status != VerificationStatus.VERIFIED %}
+    <div class="card shadow-sm mb-4 border-success">
+      <div class="card-header">Decision</div>
+      <div class="card-body">
+        <form method="post" action="/admin/users/{{ user.id }}/approve" class="mb-3">{{ m.csrf() }}
+          <button class="btn btn-success w-100"><i class="bi bi-patch-check"></i> Approve verification</button>
+          <div class="form-text">Requires all automated checks passed and Police & Traffic checks clear.</div>
+        </form>
+        <form method="post" action="/admin/users/{{ user.id }}/reject">{{ m.csrf() }}
+          <textarea name="note" rows="2" class="form-control form-control-sm mb-2" placeholder="Reason shown to the user (e.g. CNIC photo is blurry)"></textarea>
+          <button class="btn btn-outline-danger w-100" data-confirm="Reject this verification?">Reject</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if cars %}
+    <div class="card shadow-sm mb-4">
+      <div class="card-header">Listings</div>
+      <div class="list-group list-group-flush">
+        {% for c in cars %}<a href="/admin/cars/{{ c.id }}" class="list-group-item list-group-item-action d-flex justify-content-between small"><span>{{ c.title }} · {{ c.registration_number }}</span>{{ m.status_badge(c.status) }}</a>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    {% if bookings %}
+    <div class="card shadow-sm">
+      <div class="card-header">Recent bookings as renter</div>
+      <div class="list-group list-group-flush">
+        {% for b in bookings %}<a href="/bookings/{{ b.id }}" class="list-group-item list-group-item-action d-flex justify-content-between small"><span>#{{ b.id }} {{ b.car.title }} · {{ b.start_date | d }}</span>{{ m.status_badge(b.status) }}</a>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

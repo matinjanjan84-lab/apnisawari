@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Call · Booking #{{ booking.id }}{% endblock %}
+{% block content %}
+<div class="container" style="max-width: 960px">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <a href="/bookings/{{ booking.id }}" class="small"><i class="bi bi-arrow-left"></i> Back to booking</a>
+      <h1 class="h4 mb-0">{{ 'Video' if video else 'Voice' }} call with {{ other.first_name }}</h1>
+      <div class="small text-muted">Booking #{{ booking.id }} · {{ booking.car.title }} · end-to-end encrypted (WebRTC), no phone numbers shared</div>
+    </div>
+  </div>
+
+  <div class="call-stage shadow mb-3">
+    <video id="remoteVideo" autoplay playsinline></video>
+    <div id="callAvatar" class="call-avatar">
+      <span class="avatar-lg mb-2" style="width:96px;height:96px;font-size:2rem">{{ other.initials }}</span>
+      <div class="fs-5">{{ other.full_name }}</div>
+    </div>
+    <video id="localVideo" autoplay playsinline muted></video>
+    <div id="callStatus" class="call-status">Starting…</div>
+  </div>
+
+  <div class="call-controls d-flex justify-content-center gap-3">
+    <button id="btnMute" class="btn btn-secondary" title="Mute"><i class="bi bi-mic-fill"></i></button>
+    {% if video %}<button id="btnCamera" class="btn btn-secondary" title="Camera"><i class="bi bi-camera-video-fill"></i></button>{% endif %}
+    <button id="btnHangup" class="btn btn-danger" title="Hang up"><i class="bi bi-telephone-x-fill"></i></button>
+  </div>
+  <p class="text-center small text-muted mt-3">{{ other.first_name }} has been notified. The call connects as soon as they open this page.</p>
+</div>
+<script type="application/json" id="call-config">{{ {"bookingId": booking.id, "video": video, "otherName": other.first_name} | tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="/static/js/call.js"></script>{% endblock %}

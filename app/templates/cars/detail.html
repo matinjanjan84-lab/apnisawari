@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}{{ car.title }}{% endblock %}
+{% block head %}{{ m.leaflet_head() }}{% endblock %}
+{% block content %}
+{% set u = current_user %}
+{% set can_book = u and u.is_renter and car.status == CarStatus.APPROVED %}
+<div class="container">
+  {% if car.status != CarStatus.APPROVED %}
+    <div class="alert alert-warning">This listing is <strong>{{ car.status.label }}</strong> and is not visible to renters.
+      {% if is_owner %}<a href="/host/cars/{{ car.id }}" class="alert-link">Manage listing</a>{% endif %}</div>
+  {% endif %}
+
+  <nav class="small mb-2"><a href="/cars?city={{ car.city }}">Cars in {{ car.city }}</a> / {{ car.title }}</nav>
+
+  <form id="bookForm" method="post" action="/cars/{{ car.id }}/book" novalidate>
+  {{ m.csrf() }}
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div id="gallery" class="carousel slide gallery-main shadow-sm mb-4 bg-light">
+        <div class="carousel-inner ratio ratio-16x9">
+          {% for p in car.photos or [None] %}
+            <div class="carousel-item {{ 'active' if loop.first }}">
+              <img src="{{ p.url if p else car.cover_url }}" class="d-block w-100 h-100 object-fit-cover" alt="{{ car.title }} photo {{ loop.index }}">
+            </div>
+          {% endfor %}
+        </div>
+        {% if car.photos | length > 1 %}
+          <button class="carousel-control-prev" type="button" data-bs-target="#gallery" data-bs-slide="prev"><span class="carousel-control-prev-icon"></span></button>
+          <button class="carousel-control-next" type="button" data-bs-target="#gallery" data-bs-slide="next"><span class="carousel-control-next-icon"></span></button>
+        {% endif %}
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+          <h1 class="h3 mb-1">{{ car.title }}</h1>
+          <div class="text-muted"><i class="bi bi-geo-alt"></i> {{ car.address }}, {{ car.city }}</div>
+        </div>
+        <div class="text-end"><div class="fs-3 fw-bold text-brand">{{ car.daily_rate | pkr }}</div><div class="small text-muted">per day</div></div>
+      </div>
+
+      <div class="card shadow-sm mb-4">
+        <div class="card-body row row-cols-2 row-cols-md-4 g-3 text-center small">
+          <div><i class="bi bi-gear fs-4 d-block text-brand"></i>{{ car.transmission | label }}</div>
+          <div><i class="bi bi-fuel-pump fs-4 d-block text-brand"></i>{{ car.fuel_type | label }}</div>
+          <div><i class="bi bi-cpu fs-4 d-block text-brand"></i>{{ car.engine_cc }} cc</div>
+          <div><i class="bi bi-people fs-4 d-block text-brand"></i>{{ car.seats }} seats</div>
+          <div><i class="bi bi-speedometer fs-4 d-block text-brand"></i>{{ kmpl }} km/l{% if kmpl_is_estimated %}<span class="text-muted"> (est.)</span>{% endif %}</div>
+          <div><i class="bi bi-palette fs-4 d-block text-brand"></i>{{ car.color or '—' }}</div>
+          <div><i class="bi bi-calendar3 fs-4 d-block text-brand"></i>{{ car.year }} model</div>
+          <div><i class="bi bi-shield-check fs-4 d-block text-success"></i>Excise & police cleared</div>
+        </div>
+      </div>
+
+      {% if car.description %}
+        <h2 class="h5">About this car</h2>
+        <p class="text-body-secondary" style="white-space: pre-line">{{ car.description }}</p>
+      {% endif %}
+
+      <div class="card shadow-sm mb-4">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span><i class="bi bi-map"></i> Plan your trip</span>
+          <div class="btn-group btn-group-sm" role="group">
+            <input type="radio" class="btn-check" name="map_mode" id="mm-p" value="pickup">
+            <label class="btn btn-outline-success" for="mm-p">Pickup</label>
+            <input type="radio" class="btn-check" name="map_mode" id="mm-o" value="dropoff">
+            <label class="btn btn-outline-primary" for="mm-o">Drop-off</label>
+            <input type="radio" class="btn-check" name="map_mode" id="mm-d" value="destination" checked>
+            <label class="btn btn-outline-danger" for="mm-d">Destination</label>
+          </div>
+        </div>
+        <div class="card-body">
+          <p class="small text-muted mb-2">Choose a mode, then click the map. Pickup defaults to the car's location (<span class="text-warning">●</span>). The destination is used for the fuel estimate.</p>
+          <div id="tripMap" class="map"></div>
+          <div class="row g-2 mt-2">
+            <div class="col-md-4"><label class="form-label small mb-0">Pickup point</label><input name="pickup_address" value="{{ values.pickup_address or car.address }}" class="form-control form-control-sm"></div>
+            <div class="col-md-4"><label class="form-label small mb-0">Drop-off point</label><input name="dropoff_address" value="{{ values.dropoff_address }}" class="form-control form-control-sm" placeholder="Same as pickup"></div>
+            <div class="col-md-4"><label class="form-label small mb-0">Destination</label><input name="destination_name" value="{{ values.destination_name }}" class="form-control form-control-sm" placeholder="e.g. Murree"></div>
+          </div>
+          {% for p in ['pickup', 'dropoff', 'destination'] %}
+            <input type="hidden" name="{{ p }}_latitude" value="{{ values[p ~ '_latitude'] }}"><input type="hidden" name="{{ p }}_longitude" value="{{ values[p ~ '_longitude'] }}">
+          {% endfor %}
+          <div class="row g-2 mt-1 align-items-end">
+            <div class="col-6 col-md-4"><label class="form-label small mb-0">Local driving / day (km)</label><input type="number" min="0" name="local_km_per_day" value="{{ values.local_km_per_day or 0 }}" class="form-control form-control-sm"></div>
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="round_trip" id="rt" {{ 'checked' if values.round_trip or not booking_error }}><label class="form-check-label small" for="rt">Round trip</label></div></div>
+          </div>
+          <input type="hidden" name="distance_km"><input type="hidden" name="trip_distance_km">
+          <input type="hidden" name="car_id" value="{{ car.id }}">
+        </div>
+      </div>
+
+      <div class="card shadow-sm mb-4">
+        <div class="card-body d-flex align-items-center gap-3">
+          <span class="avatar-lg">{{ car.host.initials }}</span>
+          <div class="flex-grow-1">
+            <div class="fw-semibold">Hosted by {{ car.host.first_name }}
+              {% if car.host.is_verified %}<span class="badge bg-success-subtle text-success-emphasis"><i class="bi bi-patch-check-fill"></i> Verified</span>{% endif %}</div>
+            <div class="small text-muted">Member since {{ car.host.created_at | dt('%b %Y') }} · Contact details shared after booking confirmation</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="sticky-panel">
+        <div class="card shadow border-0">
+          <div class="card-body">
+            <h2 class="h5 mb-3">Book this car</h2>
+            {% if booking_error %}<div class="alert alert-danger py-2 small">{{ booking_error }}</div>{% endif %}
+            <div class="row g-2 mb-3">
+              <div class="col-6"><label class="form-label small">Pickup date</label>
+                <input type="date" name="start_date" id="bs" value="{{ values.start_date }}" min="{{ today().isoformat() }}" class="form-control" data-date-start="#be" required></div>
+              <div class="col-6"><label class="form-label small">Return date</label>
+                <input type="date" name="end_date" id="be" value="{{ values.end_date }}" min="{{ today().isoformat() }}" class="form-control" required></div>
+            </div>
+
+            <div data-est-box class="bg-light rounded p-3 mb-3 small">
+              <div data-est-rental class="d-none">
+                <div class="estimate-line"><span data-est="days"></span><span data-est="subtotal"></span></div>
+                <div class="estimate-line"><span data-est="fee_label"></span><span data-est="fee"></span></div>
+                <div class="estimate-line fw-semibold"><span>Rental total</span><span data-est="rental_total"></span></div>
+              </div>
+              <div class="estimate-line"><span>Est. fuel (<span data-est="fuel_type">{{ car.fuel_type | label }}</span> @ {{ fuel_price | pkr }}/L)</span><span data-est="fuel_cost">Rs 0</span></div>
+              <div class="text-muted" data-est="fuel_detail"></div>
+              <div class="estimate-line estimate-total"><span>Estimated trip cost</span><span data-est="grand_total">—</span></div>
+              <div class="text-muted mt-1" data-est="distance_note"></div>
+            </div>
+
+            {% if can_book %}
+              <textarea name="renter_note" rows="2" class="form-control form-control-sm mb-3" placeholder="Message to host (optional)">{{ values.renter_note }}</textarea>
+              {% if u.is_verified %}
+                <button class="btn btn-brand w-100 btn-lg">Request booking</button>
+                <p class="small text-muted text-center mt-2 mb-0">You won't be charged until the host confirms.</p>
+              {% else %}
+                <a href="/account/verification" class="btn btn-warning w-100">Verify your identity to book</a>
+              {% endif %}
+            {% elif not u %}
+              <a href="/auth/login?next=/cars/{{ car.id }}" class="btn btn-brand w-100">Log in to book</a>
+            {% elif is_owner %}
+              <a href="/host/cars/{{ car.id }}" class="btn btn-outline-brand w-100">Manage this listing</a>
+            {% else %}
+              <div class="alert alert-secondary small mb-0">Only renter accounts can book cars.</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card shadow-sm mt-3">
+          <div class="card-header small"><i class="bi bi-calendar-x"></i> Unavailable dates</div>
+          <ul class="list-group list-group-flush small">
+            {% for r in busy %}
+              <li class="list-group-item d-flex justify-content-between"><span>{{ r.start | d }} – {{ r.end | d }}</span><span class="text-muted">{{ r.reason }}</span></li>
+            {% else %}
+              <li class="list-group-item text-muted">Fully available.</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+{{ m.leaflet_scripts() }}
+<script src="/static/js/estimator.js"></script>
+<script>
+  new TripEstimator(document.getElementById("bookForm"), {
+    mapEl: document.getElementById("tripMap"),
+    center: [{{ car.latitude }}, {{ car.longitude }}],
+    carLocation: [{{ car.latitude }}, {{ car.longitude }}],
+  });
+</script>
+{% endblock %}

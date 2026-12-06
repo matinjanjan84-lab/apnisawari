@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Rent verified cars from real people{% endblock %}
+{% block main_class %}pb-5{% endblock %}
+{% block content %}
+<section class="hero py-5 mb-5">
+  <div class="container py-lg-4">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="badge bg-light text-success mb-3"><i class="bi bi-shield-check"></i> CNIC, licence & vehicle verified</span>
+        <h1 class="display-5 mb-3">Apni sawari, apni marzi.<br>Rent cars directly from verified owners.</h1>
+        <p class="lead opacity-75 mb-4">No hidden charges, no paperwork. Transparent pricing with a built-in fuel & trip cost estimator, and a mandatory video handover that protects both sides.</p>
+        <div class="d-flex flex-wrap gap-4 small">
+          <div><div class="fs-3 fw-bold">{{ stats.cars }}</div>cars listed</div>
+          <div><div class="fs-3 fw-bold">{{ stats.cities }}</div>cities</div>
+          <div><div class="fs-3 fw-bold">{{ stats.trips }}</div>trips completed</div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <form class="card search-card shadow-lg p-4" method="get" action="/cars">
+          <h5 class="mb-3 text-dark">Find your ride</h5>
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label small text-muted">City</label>
+              <select name="city" class="form-select form-select-lg">{{ m.city_options(current_user.city if current_user else '') }}</select>
+            </div>
+            <div class="col-6">
+              <label class="form-label small text-muted">Pickup date</label>
+              <input type="date" name="start_date" id="hs" class="form-control" min="{{ today().isoformat() }}" data-date-start="#he">
+            </div>
+            <div class="col-6">
+              <label class="form-label small text-muted">Return date</label>
+              <input type="date" name="end_date" id="he" class="form-control" min="{{ today().isoformat() }}">
+            </div>
+            <div class="col-12">
+              <input type="text" name="q" class="form-control" placeholder="Make or model (e.g. Corolla, Civic)">
+            </div>
+            <div class="col-12 d-grid"><button class="btn btn-brand btn-lg"><i class="bi bi-search"></i> Search cars</button></div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  <section class="mb-5">
+    <div class="d-flex justify-content-between align-items-end mb-3">
+      <h2 class="h3 mb-0">Recently listed</h2>
+      <a href="/cars" class="small">View all cars <i class="bi bi-arrow-right"></i></a>
+    </div>
+    {% if featured %}
+      <div class="row g-4">
+        {% for car in featured %}<div class="col-sm-6 col-lg-4">{{ m.car_card(car) }}</div>{% endfor %}
+      </div>
+    {% else %}
+      {{ m.empty_state('car-front', 'No cars listed yet - be the first host!') }}
+    {% endif %}
+  </section>
+
+  <section class="mb-5">
+    <h2 class="h3 mb-4 text-center">How ApniSawari works</h2>
+    <div class="row g-4 text-center">
+      {% for icon, title, text in [
+        ('person-vcard', 'Get verified', 'Upload your CNIC and driving licence. We run Police & Traffic record checks before you can book or list.'),
+        ('search', 'Search & estimate', 'Filter by city, budget and dates. See rental, service fee and estimated fuel cost before you book.'),
+        ('camera-video', 'Video handover', 'The host records a timestamped walk-around video of the car before handing over the keys.'),
+        ('telephone', 'Stay connected', 'Call each other in-app without sharing phone numbers, and share live trip location with the host.')
+      ] %}
+      <div class="col-md-6 col-lg-3">
+        <div class="feature-icon mb-3"><i class="bi bi-{{ icon }}"></i></div>
+        <h5>{{ title }}</h5>
+        <p class="text-muted small">{{ text }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card border-0 shadow-sm bg-brand-soft">
+    <div class="card-body p-4 p-lg-5 d-lg-flex align-items-center justify-content-between gap-4">
+      <div>
+        <h3 class="h4">Your car is idle? Let it earn for you.</h3>
+        <p class="mb-lg-0 text-muted">List it in minutes, set your own daily rate and availability, and only rent to verified drivers.</p>
+      </div>
+      <a href="{{ '/host/cars/new' if current_user and current_user.is_host else '/auth/register?role=host' }}" class="btn btn-brand btn-lg flex-shrink-0"><i class="bi bi-key"></i> Become a host</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

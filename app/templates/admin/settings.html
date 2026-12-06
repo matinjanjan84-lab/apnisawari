@@ -1,0 +1,28 @@
+{% extends "admin/_layout.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Platform settings{% endblock %}
+{% block admin_content %}
+<h1 class="h3 mb-1">Platform settings</h1>
+<p class="text-muted small">Update fuel prices whenever OGRA announces a revision. Existing bookings keep the prices they were made with.</p>
+<form method="post" action="/admin/settings" class="card shadow-sm" style="max-width: 620px" novalidate>
+  {{ m.csrf() }}
+  <div class="card-body row g-3">
+    {% for key, label, unit in [
+      ('fuel_price_petrol', 'Petrol (Super)', 'Rs / litre'),
+      ('fuel_price_high_octane', 'High-Octane (HOBC)', 'Rs / litre'),
+      ('fuel_price_diesel', 'Diesel (HSD)', 'Rs / litre'),
+      ('service_fee_percent', 'Renter service fee', '%'),
+    ] %}
+      <div class="col-md-6">
+        <label class="form-label">{{ label }}</label>
+        <div class="input-group">
+          <input type="number" step="0.01" name="{{ key }}" value="{{ values[key] }}" class="form-control{{ m.invalid(errors, key) }}">
+          <span class="input-group-text">{{ unit }}</span>
+        </div>
+        {{ m.field_error(errors, key) }}
+      </div>
+    {% endfor %}
+  </div>
+  <div class="card-footer bg-white"><button class="btn btn-brand">Save settings</button></div>
+</form>
+{% endblock %}

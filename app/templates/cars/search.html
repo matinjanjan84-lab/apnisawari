@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Find a car{% endblock %}
+{% block head %}{{ m.leaflet_head() }}{% endblock %}
+{% block content %}
+{% set f = filters %}
+<div class="container">
+  <div class="row g-4">
+    <aside class="col-lg-3">
+      <form method="get" action="/cars" class="card shadow-sm sticky-panel">
+        <div class="card-header"><i class="bi bi-funnel"></i> Filters</div>
+        <div class="card-body vstack gap-3">
+          <div><label class="form-label small">City</label><select name="city" class="form-select form-select-sm">{{ m.city_options(f.city) }}</select></div>
+          <div><label class="form-label small">Make / model</label><input name="q" value="{{ f.q }}" class="form-control form-control-sm" placeholder="e.g. Corolla"></div>
+          <div class="row g-2">
+            <div class="col-6"><label class="form-label small">Pickup</label><input type="date" name="start_date" id="ss" value="{{ f.start_date or '' }}" min="{{ today().isoformat() }}" class="form-control form-control-sm" data-date-start="#se"></div>
+            <div class="col-6"><label class="form-label small">Return</label><input type="date" name="end_date" id="se" value="{{ f.end_date or '' }}" min="{{ today().isoformat() }}" class="form-control form-control-sm"></div>
+          </div>
+          <div class="row g-2">
+            <div class="col-6"><label class="form-label small">Min Rs/day</label><input type="number" name="min_price" value="{{ f.min_price or '' }}" class="form-control form-control-sm" step="500" min="0"></div>
+            <div class="col-6"><label class="form-label small">Max Rs/day</label><input type="number" name="max_price" value="{{ f.max_price or '' }}" class="form-control form-control-sm" step="500" min="0"></div>
+          </div>
+          <div><label class="form-label small">Transmission</label>
+            <select name="transmission" class="form-select form-select-sm"><option value="">Any</option>
+              {% for t in Transmission %}<option value="{{ t.value }}" {{ 'selected' if f.transmission == t.value }}>{{ t.label }}</option>{% endfor %}</select></div>
+          <div><label class="form-label small">Fuel</label>
+            <select name="fuel_type" class="form-select form-select-sm"><option value="">Any</option>
+              {% for t in FuelType %}<option value="{{ t.value }}" {{ 'selected' if f.fuel_type == t.value }}>{{ t.label }}</option>{% endfor %}</select></div>
+          <div><label class="form-label small">Min seats</label>
+            <select name="seats" class="form-select form-select-sm"><option value="">Any</option>
+              {% for s in [4, 5, 7, 8] %}<option value="{{ s }}" {{ 'selected' if f.seats == s }}>{{ s }}+</option>{% endfor %}</select></div>
+          <div><label class="form-label small">Sort by</label>
+            <select name="sort" class="form-select form-select-sm">
+              {% for v, l in [('newest', 'Newest'), ('price_asc', 'Price: low to high'), ('price_desc', 'Price: high to low')] %}
+                <option value="{{ v }}" {{ 'selected' if f.sort == v }}>{{ l }}</option>{% endfor %}</select></div>
+          <button class="btn btn-brand"><i class="bi bi-search"></i> Apply</button>
+          <a href="/cars" class="btn btn-link btn-sm">Reset</a>
+        </div>
+      </form>
+    </aside>
+
+    <section class="col-lg-9">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div><h1 class="h4 mb-0">{{ total }} car{{ 's' if total != 1 }} available{% if f.city %} in {{ f.city }}{% endif %}</h1>
+          {% if f.start_date and f.end_date and not date_error %}<div class="small text-muted">Free from {{ f.start_date | d }} to {{ f.end_date | d }}</div>{% endif %}</div>
+        <div class="btn-group btn-group-sm" role="group">
+          <button class="btn btn-outline-secondary active" data-view="grid"><i class="bi bi-grid"></i> Grid</button>
+          <button class="btn btn-outline-secondary" data-view="map"><i class="bi bi-map"></i> Map</button>
+        </div>
+      </div>
+      {% if date_error %}<div class="alert alert-warning py-2">{{ date_error }}</div>{% endif %}
+
+      <div id="mapView" class="d-none mb-4"><div id="searchMap" class="map map-lg shadow-sm"></div></div>
+      <div id="gridView">
+        {% if cars %}
+          <div class="row g-4">
+            {% for car in cars %}<div class="col-sm-6 col-xl-4">{{ m.car_card(car) }}</div>{% endfor %}
+          </div>
+          {{ m.pagination(page, pages, base_query) }}
+        {% else %}
+          {{ m.empty_state('car-front', 'No cars match your filters. Try different dates or another city.') }}
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{{ m.leaflet_scripts() }}
+<script>
+  (function () {
+    const cars = {{ map_cars | tojson }};
+    let map = null;
+    const show = (view) => {
+      document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+      document.getElementById("mapView").classList.toggle("d-none", view !== "map");
+      if (view === "map" && !map) {
+        map = ApniMap.create(document.getElementById("searchMap"), {{ map_center | list | tojson }}, 11);
+        const bounds = [];
+        cars.forEach((c) => {
+          bounds.push([c.lat, c.lng]);
+          L.marker([c.lat, c.lng], { icon: ApniMap.pricePin(Apni.pkr(c.rate)) }).addTo(map)
+            .bindPopup(`<img src="${c.img}" style="width:180px;border-radius:6px"><br><strong>${Apni.escape(c.title)}</strong><br>${Apni.pkr(c.rate)}/day<br><a href="/cars/${c.id}">View car</a>`);
+        });
+        if (bounds.length) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+      }
+    };
+    document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+  })();
+</script>
+{% endblock %}

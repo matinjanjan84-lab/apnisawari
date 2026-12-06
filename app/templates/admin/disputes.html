@@ -1,0 +1,47 @@
+{% extends "admin/_layout.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Disputes{% endblock %}
+{% block admin_content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Disputes</h1>
+  <div class="btn-group btn-group-sm">
+    {% for s in DisputeStatus %}<a href="/admin/disputes?status={{ s.value }}" class="btn btn-outline-secondary {{ 'active' if status == s.value }}">{{ s.label }}</a>{% endfor %}
+    <a href="/admin/disputes?status=all" class="btn btn-outline-secondary {{ 'active' if status == 'all' }}">All</a>
+  </div>
+</div>
+{% for d in items %}
+  {% set b = d.booking %}
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between gap-2">
+        <div>
+          <h2 class="h6 mb-0">{{ d.category }} · <a href="/bookings/{{ b.id }}">Booking #{{ b.id }}</a> ({{ b.car.title }})</h2>
+          <div class="small text-muted">Raised by {{ d.raised_by.full_name }} ({{ 'renter' if d.raised_by_id == b.renter_id else 'host' }}) · {{ d.created_at | dt }}</div>
+        </div>
+        {{ m.status_badge(d.status) }}
+      </div>
+      <p class="my-2">{{ d.description }}</p>
+      <div class="small mb-2">
+        Evidence:
+        {% if b.pickup_log %}<a href="/files/handovers/{{ b.pickup_log.id }}" target="_blank"><i class="bi bi-camera-video"></i> Pickup video</a>{% else %}<span class="text-muted">no pickup video</span>{% endif %} ·
+        {% if b.return_log %}<a href="/files/handovers/{{ b.return_log.id }}" target="_blank"><i class="bi bi-camera-video"></i> Return video</a>{% else %}<span class="text-muted">no return video</span>{% endif %}
+        {% if b.pickup_log and b.return_log and b.pickup_log.odometer_km is not none and b.return_log.odometer_km is not none %}
+          · Driven {{ b.return_log.odometer_km - b.pickup_log.odometer_km }} km · Fuel {{ b.pickup_log.fuel_level or '?' }} → {{ b.return_log.fuel_level or '?' }}
+        {% endif %}
+      </div>
+      {% if d.status == DisputeStatus.OPEN %}
+        <form method="post" action="/admin/disputes/{{ d.id }}/resolve" class="row g-2">
+          {{ m.csrf() }}
+          <div class="col-md-7"><input name="resolution" class="form-control form-control-sm" placeholder="Resolution note sent to both parties" required minlength="5"></div>
+          <div class="col-md-3"><select name="outcome" class="form-select form-select-sm"><option value="resolved">Resolve</option><option value="dismissed">Dismiss</option></select></div>
+          <div class="col-md-2 d-grid"><button class="btn btn-sm btn-brand">Submit</button></div>
+        </form>
+      {% else %}
+        <div class="alert alert-light small mb-0"><strong>{{ d.status.label }}</strong> by {{ d.resolved_by.full_name if d.resolved_by else 'admin' }} on {{ d.resolved_at | dt }}: {{ d.resolution }}</div>
+      {% endif %}
+    </div>
+  </div>
+{% else %}
+  {{ m.empty_state('emoji-smile', 'No disputes here.') }}
+{% endfor %}
+{% endblock %}

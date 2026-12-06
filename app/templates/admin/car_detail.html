@@ -1,0 +1,84 @@
+{% extends "admin/_layout.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}{{ car.title }}{% endblock %}
+{% block admin_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+  <div>
+    <h1 class="h3 mb-0">{{ car.title }} <small class="text-muted fs-6">{{ car.registration_number }}</small></h1>
+    <div class="small text-muted">Host: <a href="/admin/users/{{ car.host.id }}">{{ car.host.full_name }}</a> · {{ car.city }} · {{ car.daily_rate | pkr }}/day</div>
+    <div>{{ m.status_badge(car.status) }}</div>
+  </div>
+  <a href="/cars/{{ car.id }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye"></i> Public page</a>
+</div>
+{% if car.admin_note %}<div class="alert alert-secondary small">Last note: {{ car.admin_note }}</div>{% endif %}
+
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header">Vehicle details</div>
+      <div class="card-body">
+        <div class="row g-2 mb-3">
+          {% for p in car.photos %}<div class="col-4 col-md-3"><a href="{{ p.url }}" target="_blank"><img src="{{ p.url }}" class="doc-thumb" style="height:90px" alt=""></a></div>{% else %}<div class="col-12 small text-muted">No photos.</div>{% endfor %}
+        </div>
+        <dl class="row small mb-0">
+          <dt class="col-sm-4">Engine / transmission</dt><dd class="col-sm-8">{{ car.engine_cc }} cc · {{ car.transmission | label }}</dd>
+          <dt class="col-sm-4">Fuel</dt><dd class="col-sm-8">{{ car.fuel_type | label }} · {{ car.fuel_average_kmpl or 'auto' }} km/l</dd>
+          <dt class="col-sm-4">Seats / colour</dt><dd class="col-sm-8">{{ car.seats }} · {{ car.color or '—' }}</dd>
+          <dt class="col-sm-4">Location</dt><dd class="col-sm-8">{{ car.address }} ({{ '%.4f' % car.latitude }}, {{ '%.4f' % car.longitude }})</dd>
+        </dl>
+        <hr>
+        <div class="row g-3">
+          {% for doc_type in [DocumentType.VEHICLE_REGISTRATION, DocumentType.VEHICLE_INSURANCE] %}
+            {% set doc = car.document(doc_type) %}
+            <div class="col-md-6">
+              <div class="small fw-semibold mb-1">{{ doc_type.label }}</div>
+              {% if doc %}
+                <a href="/files/documents/{{ doc.id }}" target="_blank">
+                  {% if doc.is_pdf %}<div class="doc-thumb d-flex align-items-center justify-content-center"><i class="bi bi-file-earmark-pdf fs-1 text-danger"></i></div>
+                  {% else %}<img src="/files/documents/{{ doc.id }}" class="doc-thumb" alt="">{% endif %}</a>
+              {% else %}<div class="doc-thumb d-flex align-items-center justify-content-center text-muted small">Not uploaded</div>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% set run_url = '/admin/cars/%d/run-checks' % car.id %}
+    {% include "admin/_checks.html" %}
+  </div>
+
+  <div class="col-xl-5">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header">Automated listing checks</div>
+      <div class="card-body py-2">{{ m.check_list(auto_checks) }}</div>
+    </div>
+    {% if car.status in (CarStatus.PENDING, CarStatus.REJECTED) %}
+    <div class="card shadow-sm mb-4 border-success">
+      <div class="card-header">Decision</div>
+      <div class="card-body">
+        <form method="post" action="/admin/cars/{{ car.id }}/approve" class="mb-3">{{ m.csrf() }}
+          <button class="btn btn-success w-100"><i class="bi bi-check2-circle"></i> Approve listing</button>
+          <div class="form-text">Requires automated checks passed and Excise & Police vehicle checks clear.</div></form>
+        <form method="post" action="/admin/cars/{{ car.id }}/reject">{{ m.csrf() }}
+          <textarea name="note" rows="2" class="form-control form-control-sm mb-2" placeholder="Reason shown to the host"></textarea>
+          <button class="btn btn-outline-danger w-100" data-confirm="Reject this listing?">Reject</button></form>
+      </div>
+    </div>
+    {% elif car.status == CarStatus.APPROVED %}
+    <div class="card shadow-sm mb-4">
+      <div class="card-body">
+        <form method="post" action="/admin/cars/{{ car.id }}/reject">{{ m.csrf() }}
+          <textarea name="note" rows="2" class="form-control form-control-sm mb-2" placeholder="Reason for delisting"></textarea>
+          <button class="btn btn-outline-danger w-100" data-confirm="Delist this car?">Delist car</button></form>
+      </div>
+    </div>
+    {% endif %}
+    <div class="card shadow-sm">
+      <div class="card-header">Recent bookings</div>
+      <div class="list-group list-group-flush">
+        {% for b in bookings %}<a href="/bookings/{{ b.id }}" class="list-group-item list-group-item-action d-flex justify-content-between small"><span>#{{ b.id }} {{ b.renter.full_name }} · {{ b.start_date | d }}</span>{{ m.status_badge(b.status) }}</a>
+        {% else %}<div class="list-group-item small text-muted">None yet.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

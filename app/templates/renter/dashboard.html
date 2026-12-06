@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}My trips{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div><h1 class="h3 mb-0">My trips</h1><div class="text-muted">Salaam, {{ current_user.first_name }}!</div></div>
+    <a href="/cars" class="btn btn-brand"><i class="bi bi-search"></i> Find a car</a>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">{{ m.stat_tile('Completed trips', stats.trips, 'flag', 'success') }}</div>
+    <div class="col-6 col-lg-3">{{ m.stat_tile('Days on the road', stats.days, 'calendar-week', 'primary') }}</div>
+    <div class="col-6 col-lg-3">{{ m.stat_tile('Confirmed upcoming', stats.upcoming, 'calendar-check', 'info') }}</div>
+    <div class="col-6 col-lg-3">{{ m.stat_tile('Total spent', stats.spent | pkr, 'receipt', 'warning') }}</div>
+  </div>
+
+  {% for b in active %}
+    <div class="card shadow-sm border-primary mb-4">
+      <div class="card-body d-flex flex-wrap gap-3 align-items-center">
+        <img src="{{ b.car.cover_url }}" width="120" height="72" class="rounded object-fit-cover" alt="">
+        <div class="flex-grow-1">
+          <div class="small text-primary fw-semibold"><i class="bi bi-broadcast"></i> TRIP IN PROGRESS</div>
+          <div class="h5 mb-0">{{ b.car.title }}</div>
+          <div class="small text-muted">Return by {{ b.end_date | d }} at {{ b.dropoff_address or b.pickup_address }}</div>
+        </div>
+        <a href="/bookings/{{ b.id }}" class="btn btn-primary"><i class="bi bi-compass"></i> Navigation & trip tools</a>
+      </div>
+    </div>
+  {% endfor %}
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-header"><i class="bi bi-calendar-event"></i> Upcoming reservations</div>
+    <div class="list-group list-group-flush">
+      {% for b in upcoming %}
+        <a href="/bookings/{{ b.id }}" class="list-group-item list-group-item-action d-flex gap-3 align-items-center">
+          <img src="{{ b.car.cover_url }}" width="80" height="50" class="rounded object-fit-cover" alt="">
+          <div class="flex-grow-1">
+            <div class="fw-semibold">{{ b.car.title }} <span class="small text-muted">· {{ b.car.city }}</span></div>
+            <div class="small text-muted">{{ b.start_date | d }} → {{ b.end_date | d }} · {{ b.days }} day{{ 's' if b.days > 1 }}</div>
+          </div>
+          <div class="text-end">
+            {{ m.status_badge(b.status) }}
+            <div class="small mt-1">{{ b.total_amount | pkr }}{% if b.estimated_fuel_cost %} <span class="text-muted">+ ~{{ b.estimated_fuel_cost | pkr }} fuel</span>{% endif %}</div>
+          </div>
+        </a>
+      {% else %}
+        <div class="list-group-item">{{ m.empty_state('calendar', 'No upcoming reservations.') }}</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card shadow-sm">
+    <div class="card-header"><i class="bi bi-clock-history"></i> Booking history & cost breakdown</div>
+    <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead class="small text-muted"><tr><th>#</th><th>Car</th><th>Dates</th><th>Rental</th><th>Service fee</th><th>Est. fuel</th><th>Total</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for b in history %}
+            <tr>
+              <td>{{ m.booking_row_link(b) }}</td><td>{{ b.car.title }}</td>
+              <td class="small">{{ b.start_date | d }} → {{ b.end_date | d }}</td>
+              <td>{{ b.subtotal | pkr }}</td><td>{{ b.service_fee | pkr }}</td><td>{{ b.estimated_fuel_cost | pkr }}</td>
+              <td class="fw-semibold">{{ b.total_amount | pkr }}</td><td>{{ m.status_badge(b.status) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="8" class="text-muted small p-3">No past bookings.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

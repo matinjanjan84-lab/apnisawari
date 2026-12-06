@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+<div class="container" style="max-width: 640px">
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-4">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <span class="avatar-lg">{{ current_user.initials }}</span>
+        <div>
+          <h1 class="h4 mb-0">{{ current_user.full_name }}</h1>
+          <div class="text-muted small">{{ current_user.email }} · {{ current_user.role.label }} · {{ m.status_badge(current_user.verification_status) if not current_user.is_admin }}</div>
+        </div>
+      </div>
+      <form method="post" action="/account/profile" novalidate>
+        {{ m.csrf() }}
+        <div class="mb-3">
+          <label class="form-label">Full name</label>
+          <input name="full_name" value="{{ form.full_name }}" class="form-control{{ m.invalid(errors, 'full_name') }}">
+          {{ m.field_error(errors, 'full_name') }}
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Mobile number</label>
+          <input name="phone" value="{{ form.phone }}" class="form-control{{ m.invalid(errors, 'phone') }}">
+          {{ m.field_error(errors, 'phone') }}
+        </div>
+        <div class="mb-4">
+          <label class="form-label">City</label>
+          <select name="city" class="form-select{{ m.invalid(errors, 'city') }}">{{ m.city_options(form.city) }}</select>
+          {{ m.field_error(errors, 'city') }}
+        </div>
+        <button class="btn btn-brand">Save changes</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

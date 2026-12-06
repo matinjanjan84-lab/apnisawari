@@ -1,0 +1,77 @@
+{% extends "admin/_layout.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Admin overview{% endblock %}
+{% block admin_content %}
+<h1 class="h3 mb-4">Platform overview</h1>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><a href="/admin/users?status=pending" class="text-reset text-decoration-none">{{ m.stat_tile('Pending verifications', stats.pending_users, 'person-exclamation', 'warning') }}</a></div>
+  <div class="col-6 col-xl-3"><a href="/admin/cars?status=pending" class="text-reset text-decoration-none">{{ m.stat_tile('Listings to review', stats.pending_cars, 'car-front', 'warning') }}</a></div>
+  <div class="col-6 col-xl-3"><a href="/admin/trips" class="text-reset text-decoration-none">{{ m.stat_tile('Active trips', stats.active_trips, 'broadcast', 'primary') }}</a></div>
+  <div class="col-6 col-xl-3"><a href="/admin/disputes" class="text-reset text-decoration-none">{{ m.stat_tile('Open disputes', stats.open_disputes, 'exclamation-octagon', 'danger') }}</a></div>
+  <div class="col-6 col-xl-3">{{ m.stat_tile('Users (hosts / renters)', '%d / %d' % (stats.hosts, stats.renters), 'people', 'info') }}</div>
+  <div class="col-6 col-xl-3">{{ m.stat_tile('Live listings', stats.live_cars, 'check2-circle', 'success') }}</div>
+  <div class="col-6 col-xl-3">{{ m.stat_tile('Completed trips · GMV', '%d · %s' % (stats.completed_trips, stats.gmv | pkr), 'graph-up', 'success') }}</div>
+  <div class="col-6 col-xl-3">{{ m.stat_tile('Platform revenue (fees)', stats.revenue | pkr, 'cash-coin', 'brand') }}</div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header d-flex justify-content-between"><span>Verification queue</span><a href="/admin/users?status=pending" class="small">All</a></div>
+      <div class="list-group list-group-flush">
+        {% for u in pending_users %}
+          <a href="/admin/users/{{ u.id }}" class="list-group-item list-group-item-action d-flex justify-content-between">
+            <span><strong>{{ u.full_name }}</strong> <span class="small text-muted">{{ u.role.label }} · {{ u.city }}</span></span>
+            <span class="small text-muted">{{ u.created_at | dt('%d %b') }}</span></a>
+        {% else %}<div class="list-group-item text-muted small">Nothing to review.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header d-flex justify-content-between"><span>Listings awaiting approval</span><a href="/admin/cars?status=pending" class="small">All</a></div>
+      <div class="list-group list-group-flush">
+        {% for c in pending_cars %}
+          <a href="/admin/cars/{{ c.id }}" class="list-group-item list-group-item-action d-flex justify-content-between">
+            <span><strong>{{ c.title }}</strong> <span class="small text-muted">{{ c.registration_number }} · {{ c.host.full_name }}</span></span>
+            <span class="small text-muted">{{ c.city }}</span></a>
+        {% else %}<div class="list-group-item text-muted small">Nothing to review.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card shadow-sm">
+      <div class="card-header d-flex justify-content-between"><span>Recent bookings</span><a href="/admin/bookings" class="small">All</a></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead class="small text-muted"><tr><th>#</th><th>Car</th><th>Renter</th><th>Dates</th><th>Total</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for b in recent_bookings %}
+              <tr><td>{{ m.booking_row_link(b) }}</td><td>{{ b.car.title }}</td><td>{{ b.renter.full_name }}</td>
+                <td class="small">{{ b.start_date | d }} → {{ b.end_date | d }}</td><td>{{ b.total_amount | pkr }}</td><td>{{ m.status_badge(b.status) }}</td></tr>
+            {% else %}<tr><td colspan="6" class="text-muted small p-3">No bookings yet.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-header">Live listings by city</div>
+      <ul class="list-group list-group-flush">
+        {% set max_count = (by_city | map(attribute=1) | max) if by_city else 1 %}
+        {% for city, count in by_city %}
+          <li class="list-group-item small">
+            <div class="d-flex justify-content-between"><span>{{ city }}</span><strong>{{ count }}</strong></div>
+            <div class="progress mt-1" style="height: 6px"><div class="progress-bar bg-success" style="width: {{ (count / max_count * 100) | round }}%"></div></div>
+          </li>
+        {% else %}<li class="list-group-item text-muted small">No live listings.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

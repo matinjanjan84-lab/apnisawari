@@ -1,0 +1,35 @@
+{% extends "admin/_layout.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Users{% endblock %}
+{% block admin_content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Users <span class="text-muted fs-6">({{ total }})</span></h1>
+</div>
+<form class="card shadow-sm card-body mb-3 row g-2 flex-row" method="get">
+  <div class="col-md-4"><input name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Name, e-mail, phone or CNIC"></div>
+  <div class="col-md-3"><select name="status" class="form-select form-select-sm"><option value="">Any verification status</option>
+    {% for s in VerificationStatus %}<option value="{{ s.value }}" {{ 'selected' if filters.status == s.value }}>{{ s.label }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><select name="role" class="form-select form-select-sm"><option value="">Hosts & renters</option>
+    <option value="host" {{ 'selected' if filters.role == 'host' }}>Hosts</option><option value="renter" {{ 'selected' if filters.role == 'renter' }}>Renters</option></select></div>
+  <div class="col-md-2 d-grid"><button class="btn btn-sm btn-brand">Filter</button></div>
+</form>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="small text-muted"><tr><th>Name</th><th>Role</th><th>City</th><th>CNIC</th><th>Joined</th><th>Verification</th><th>Account</th></tr></thead>
+      <tbody>
+        {% for u in items %}
+          <tr onclick="location.href='/admin/users/{{ u.id }}'" style="cursor:pointer">
+            <td><a href="/admin/users/{{ u.id }}" class="fw-semibold">{{ u.full_name }}</a><div class="small text-muted">{{ u.email }}</div></td>
+            <td>{{ u.role.label }}</td><td>{{ u.city }}</td><td class="small">{{ u.cnic_number or '—' }}</td>
+            <td class="small">{{ u.created_at | dt('%d %b %Y') }}</td>
+            <td>{{ m.status_badge(u.verification_status) }}</td>
+            <td>{% if u.is_active %}<span class="badge bg-success-subtle text-success-emphasis">Active</span>{% else %}<span class="badge bg-danger">Suspended</span>{% endif %}</td>
+          </tr>
+        {% else %}<tr><td colspan="7">{{ m.empty_state('people', 'No users match.') }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{ m.pagination(page, pages, 'q=%s&status=%s&role=%s' % (filters.q | urlencode, filters.status, filters.role)) }}
+{% endblock %}

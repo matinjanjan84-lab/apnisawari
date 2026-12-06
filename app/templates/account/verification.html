@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Identity verification{% endblock %}
+{% block content %}
+{% set u = current_user %}
+<div class="container" style="max-width: 980px">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <h1 class="h3 mb-0">Identity & licence verification</h1>
+      <p class="text-muted mb-0">Required before you can {{ 'list cars' if u.is_host else 'book cars' }}.</p>
+    </div>
+    <div class="fs-5">{{ m.status_badge(u.verification_status) }}</div>
+  </div>
+
+  {% if u.verification_status == VerificationStatus.VERIFIED %}
+    <div class="alert alert-success"><i class="bi bi-patch-check-fill"></i> You're verified since {{ u.verified_at | dt }}.
+      <a href="/dashboard" class="alert-link">Go to dashboard</a></div>
+  {% elif u.verification_status == VerificationStatus.PENDING %}
+    <div class="alert alert-info"><i class="bi bi-hourglass-split"></i> Your documents passed automated checks and are with our team for
+      Police & Traffic record verification. We'll notify you once done.</div>
+  {% elif u.verification_status == VerificationStatus.REJECTED %}
+    <div class="alert alert-danger"><i class="bi bi-x-octagon"></i> Verification was rejected: <strong>{{ u.verification_note }}</strong>.
+      Please correct the details and resubmit.</div>
+  {% endif %}
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card shadow-sm">
+        <div class="card-header">Your details & documents</div>
+        <div class="card-body">
+          {% set locked = u.verification_status == VerificationStatus.VERIFIED %}
+          <form method="post" action="/account/verification" enctype="multipart/form-data" novalidate>
+            {{ m.csrf() }}
+            <fieldset {{ 'disabled' if locked }}>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">CNIC number</label>
+                <input name="cnic_number" value="{{ form.cnic_number }}" class="form-control{{ m.invalid(errors, 'cnic_number') }}" placeholder="35202-1234567-1" inputmode="numeric">
+                {{ m.field_error(errors, 'cnic_number') }}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Driving licence number</label>
+                <input name="license_number" value="{{ form.license_number }}" class="form-control{{ m.invalid(errors, 'license_number') }}">
+                {{ m.field_error(errors, 'license_number') }}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Licence expiry date</label>
+                <input type="date" name="license_expiry" value="{{ form.license_expiry.isoformat() if form.license_expiry else '' }}" class="form-control{{ m.invalid(errors, 'license_expiry') }}">
+                {{ m.field_error(errors, 'license_expiry') }}
+              </div>
+            </div>
+            <hr>
+            <p class="small text-muted">Upload clear photos or scans (JPG, PNG, WEBP or PDF, max 10 MB). Leave empty to keep a file already on record.</p>
+            <div class="row g-3">
+              {% for field_name, doc_type in upload_fields.items() %}
+                {% set existing = u.document(doc_type) %}
+                <div class="col-md-4">
+                  <label class="form-label small fw-semibold">{{ doc_type.label }}</label>
+                  {% if existing %}
+                    <a href="/files/documents/{{ existing.id }}" target="_blank" class="d-block small mb-1 text-success"><i class="bi bi-check-circle"></i> On file - view</a>
+                  {% endif %}
+                  <input type="file" name="{{ field_name }}" accept="image/*,.pdf" class="form-control form-control-sm{{ m.invalid(errors, field_name) }}">
+                  {{ m.field_error(errors, field_name) }}
+                </div>
+              {% endfor %}
+            </div>
+            <button class="btn btn-brand mt-4"><i class="bi bi-send"></i> Submit for verification</button>
+            </fieldset>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card shadow-sm mb-3">
+        <div class="card-header">Automated document checks</div>
+        <div class="card-body py-2">
+          {% if checks %}{{ m.check_list(checks) }}{% else %}<p class="text-muted small my-2">Submit your details to run the checks.</p>{% endif %}
+        </div>
+      </div>
+      <div class="card shadow-sm">
+        <div class="card-header">What happens next?</div>
+        <div class="card-body small">
+          <ol class="mb-0 ps-3">
+            <li class="mb-2">We validate your CNIC format, licence number & expiry and the uploaded images.</li>
+            <li class="mb-2">Our team checks <strong>Police</strong> (character record) and <strong>Traffic Police</strong> (licence validity & e-challans) records.</li>
+            <li>Once clear, your account is verified and you can {{ 'list cars' if u.is_host else 'book cars' }}.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

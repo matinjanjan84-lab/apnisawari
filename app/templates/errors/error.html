@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="container text-center py-5" style="max-width: 560px">
+  <div class="display-1 fw-bold text-brand">{{ status_code }}</div>
+  <h1 class="h3">{{ title }}</h1>
+  <p class="text-muted">{{ message }}</p>
+  <a href="/" class="btn btn-brand">Back to home</a>
+  {% if current_user %}<a href="/dashboard" class="btn btn-link">Go to dashboard</a>{% endif %}
+</div>
+{% endblock %}

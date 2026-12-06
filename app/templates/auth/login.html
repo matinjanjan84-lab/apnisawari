@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="container" style="max-width: 440px">
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-1">Welcome back</h1>
+      <p class="text-muted small mb-4">Log in to manage your bookings and listings.</p>
+      {% if error %}<div class="alert alert-danger py-2">{{ error }}</div>{% endif %}
+      <form method="post" action="/auth/login">
+        {{ m.csrf() }}
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="mb-3">
+          <label class="form-label">E-mail</label>
+          <input type="email" name="email" value="{{ email }}" class="form-control" required autofocus autocomplete="email">
+        </div>
+        <div class="mb-4">
+          <label class="form-label">Password</label>
+          <input type="password" name="password" class="form-control" required autocomplete="current-password">
+        </div>
+        <button class="btn btn-brand w-100">Log in</button>
+      </form>
+      <p class="text-center small mt-4 mb-0">New to ApniSawari? <a href="/auth/register">Create an account</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "admin/_layout.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Bookings{% endblock %}
+{% block admin_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <h1 class="h3 mb-0">Bookings</h1>
+  <div class="btn-group btn-group-sm flex-wrap">
+    <a href="/admin/bookings" class="btn btn-outline-secondary {{ 'active' if not status }}">All</a>
+    {% for s in BookingStatus %}<a href="/admin/bookings?status={{ s.value }}" class="btn btn-outline-secondary {{ 'active' if status == s.value }}">{{ s.label }}</a>{% endfor %}
+  </div>
+</div>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="small text-muted"><tr><th>#</th><th>Car</th><th>Host</th><th>Renter</th><th>Dates</th><th>Total</th><th>Fee</th><th>Handover</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for b in items %}
+          <tr>
+            <td>{{ m.booking_row_link(b) }}</td><td>{{ b.car.title }}</td><td>{{ b.car.host.full_name }}</td><td>{{ b.renter.full_name }}</td>
+            <td class="small">{{ b.start_date | d }} → {{ b.end_date | d }}</td><td>{{ b.total_amount | pkr }}</td><td>{{ b.service_fee | pkr }}</td>
+            <td class="small">{% if b.pickup_log %}<i class="bi bi-camera-video-fill text-success" title="Pickup video"></i>{% endif %}{% if b.return_log %} <i class="bi bi-camera-video-fill text-primary" title="Return video"></i>{% endif %}</td>
+            <td>{{ m.status_badge(b.status) }}{% if b.open_dispute %} <span class="badge bg-danger">Dispute</span>{% endif %}</td>
+          </tr>
+        {% else %}<tr><td colspan="9">{{ m.empty_state('journal', 'No bookings.') }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

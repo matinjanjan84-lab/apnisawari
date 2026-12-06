@@ -1,0 +1,39 @@
+{# Compliance check panel shared by user & car review pages.
+   Expects: latest (dict authority -> check|None), checks (history), run_url #}
+{% import "_macros.html" as m with context %}
+<div class="card shadow-sm mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-shield-lock"></i> Compliance record checks</span>
+    <form method="post" action="{{ run_url }}">{{ m.csrf() }}<button class="btn btn-sm btn-brand"><i class="bi bi-arrow-repeat"></i> Run checks</button></form>
+  </div>
+  <div class="card-body">
+    {% for authority, check in latest.items() %}
+      <div class="border rounded p-3 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+          <strong>{{ authority.label }}</strong>
+          {% if check %}{{ m.status_badge(check.status) }}{% else %}<span class="badge bg-secondary">Not run</span>{% endif %}
+        </div>
+        {% if check %}
+          <div class="small text-muted">{{ check.note }} · Ref {{ check.reference }} · {{ check.checked_at | dt }}{% if check.checked_by %} by {{ check.checked_by.full_name }}{% endif %}</div>
+          <details class="small mt-2"><summary>Record manual result</summary>
+            <form method="post" action="/admin/checks/{{ check.id }}/override" class="row g-2 mt-1">
+              {{ m.csrf() }}
+              <div class="col-md-3"><select name="status" class="form-select form-select-sm"><option value="clear">Clear</option><option value="flagged">Flagged</option></select></div>
+              <div class="col-md-3"><input name="reference" class="form-control form-control-sm" placeholder="Reference no."></div>
+              <div class="col-md-4"><input name="note" class="form-control form-control-sm" placeholder="Note (e.g. verified at Khidmat Markaz)"></div>
+              <div class="col-md-2 d-grid"><button class="btn btn-sm btn-outline-brand">Save</button></div>
+            </form>
+          </details>
+        {% endif %}
+      </div>
+    {% endfor %}
+    <p class="small text-muted mb-0 mt-2">Automated lookups use the configured compliance provider (simulated in development). Record manual outcomes from government portals or in-person checks above.</p>
+    {% if checks | length > latest | length %}
+      <details class="small mt-2"><summary>Full check history ({{ checks | length }})</summary>
+        <table class="table table-sm mt-2 mb-0"><tbody>
+          {% for c in checks %}<tr><td>{{ c.authority.value | title }}</td><td>{{ m.status_badge(c.status) }}</td><td>{{ c.note }}</td><td class="text-nowrap">{{ c.checked_at | dt }}</td></tr>{% endfor %}
+        </tbody></table>
+      </details>
+    {% endif %}
+  </div>
+</div>

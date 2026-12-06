@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}{{ 'Edit listing' if car else 'List your car' }}{% endblock %}
+{% block head %}{{ m.leaflet_head() }}{% endblock %}
+{% block content %}
+{% set e = errors %}
+<div class="container" style="max-width: 980px">
+  <h1 class="h3 mb-1">{{ 'Edit ' ~ car.title if car else 'List your car' }}</h1>
+  <p class="text-muted">{{ 'Changing the registration number sends the listing back for verification.' if car else 'Listings go live after our team verifies the registration with Excise & Police records.' }}</p>
+
+  {% if e %}<div class="alert alert-danger">Please fix the highlighted fields.</div>{% endif %}
+
+  <form method="post" action="{{ '/host/cars/%d/edit' % car.id if car else '/host/cars/new' }}" enctype="multipart/form-data" novalidate>
+    {{ m.csrf() }}
+    <div class="card shadow-sm mb-4">
+      <div class="card-header">Vehicle details</div>
+      <div class="card-body row g-3">
+        <div class="col-md-4"><label class="form-label">Make</label>
+          <input name="make" value="{{ form.make }}" list="makes" class="form-control{{ m.invalid(e, 'make') }}">{{ m.field_error(e, 'make') }}
+          <datalist id="makes">{% for mk in makes %}<option value="{{ mk }}">{% endfor %}</datalist></div>
+        <div class="col-md-4"><label class="form-label">Model</label>
+          <input name="model" value="{{ form.model }}" class="form-control{{ m.invalid(e, 'model') }}" placeholder="e.g. Corolla GLi">{{ m.field_error(e, 'model') }}</div>
+        <div class="col-md-4"><label class="form-label">Year</label>
+          <input type="number" name="year" value="{{ form.year or '' }}" class="form-control{{ m.invalid(e, 'year') }}">{{ m.field_error(e, 'year') }}</div>
+        <div class="col-md-3"><label class="form-label">Engine (cc)</label>
+          <input type="number" name="engine_cc" value="{{ form.engine_cc or '' }}" class="form-control{{ m.invalid(e, 'engine_cc') }}">{{ m.field_error(e, 'engine_cc') }}</div>
+        <div class="col-md-3"><label class="form-label">Transmission</label>
+          <select name="transmission" class="form-select{{ m.invalid(e, 'transmission') }}">{% for t in Transmission %}<option value="{{ t.value }}" {{ 'selected' if form.transmission == t.value }}>{{ t.label }}</option>{% endfor %}</select></div>
+        <div class="col-md-3"><label class="form-label">Fuel type</label>
+          <select name="fuel_type" class="form-select{{ m.invalid(e, 'fuel_type') }}">{% for t in FuelType %}<option value="{{ t.value }}" {{ 'selected' if form.fuel_type == t.value }}>{{ t.label }}</option>{% endfor %}</select></div>
+        <div class="col-md-3"><label class="form-label">Fuel average (km/l)</label>
+          <input type="number" step="0.1" name="fuel_average_kmpl" value="{{ form.fuel_average_kmpl or '' }}" class="form-control{{ m.invalid(e, 'fuel_average_kmpl') }}" placeholder="Optional">
+          {{ m.field_error(e, 'fuel_average_kmpl') }}<div class="form-text">Estimated from engine size if empty.</div></div>
+        <div class="col-md-3"><label class="form-label">Seats</label>
+          <input type="number" name="seats" value="{{ form.seats or '' }}" class="form-control{{ m.invalid(e, 'seats') }}">{{ m.field_error(e, 'seats') }}</div>
+        <div class="col-md-3"><label class="form-label">Colour</label><input name="color" value="{{ form.color }}" class="form-control"></div>
+        <div class="col-md-6"><label class="form-label">Registration number</label>
+          <input name="registration_number" value="{{ form.registration_number }}" class="form-control text-uppercase{{ m.invalid(e, 'registration_number') }}" placeholder="LEA-1234">
+          {{ m.field_error(e, 'registration_number') }}</div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+      <div class="card-header">Pricing & description</div>
+      <div class="card-body row g-3">
+        <div class="col-md-4"><label class="form-label">Daily rate (PKR)</label>
+          <div class="input-group"><span class="input-group-text">Rs</span><input type="number" step="100" name="daily_rate" value="{{ form.daily_rate or '' }}" class="form-control{{ m.invalid(e, 'daily_rate') }}"></div>
+          {{ m.field_error(e, 'daily_rate') }}</div>
+        <div class="col-12"><label class="form-label">Description</label>
+          <textarea name="description" rows="3" class="form-control" placeholder="Features, rules (no smoking, etc.), driver availability…">{{ form.description }}</textarea></div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+      <div class="card-header">Pickup location</div>
+      <div class="card-body row g-3">
+        <div class="col-md-4"><label class="form-label">City</label>
+          <select name="city" id="city" class="form-select{{ m.invalid(e, 'city') }}">{{ m.city_options(form.city) }}</select>{{ m.field_error(e, 'city') }}</div>
+        <div class="col-md-8"><label class="form-label">Address / area</label>
+          <input name="address" id="address" value="{{ form.address }}" class="form-control{{ m.invalid(e, 'address') }}" placeholder="e.g. Block H, Johar Town">{{ m.field_error(e, 'address') }}</div>
+        <div class="col-12">
+          <div id="locMap" class="map"></div>
+          <input type="hidden" name="latitude" id="lat" value="{{ form.latitude or '' }}"><input type="hidden" name="longitude" id="lng" value="{{ form.longitude or '' }}">
+          {{ m.field_error(e, 'latitude') }}
+          <div class="form-text">Click the map to drop a pin where renters collect the car. Drag to adjust.</div>
+        </div>
+      </div>
+    </div>
+
+    {% if not car %}
+    <div class="card shadow-sm mb-4">
+      <div class="card-header">Photos & documents</div>
+      <div class="card-body row g-3">
+        <div class="col-md-6"><label class="form-label">Car photos (up to 10)</label>
+          <input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple class="form-control{{ m.invalid(e, 'photos') }}">{{ m.field_error(e, 'photos') }}
+          <div class="form-text">Exterior from all sides plus interior. JPG/PNG/WEBP, max 8 MB each.</div></div>
+        <div class="col-md-6"><label class="form-label">Registration book / smart card</label>
+          <input type="file" name="registration_doc" accept="image/*,.pdf" class="form-control{{ m.invalid(e, 'registration_doc') }}">{{ m.field_error(e, 'registration_doc') }}
+          <label class="form-label mt-3">Insurance certificate <span class="text-muted">(optional)</span></label>
+          <input type="file" name="insurance_doc" accept="image/*,.pdf" class="form-control"></div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="d-flex gap-2">
+      <button class="btn btn-brand btn-lg">{{ 'Save changes' if car else 'Submit for verification' }}</button>
+      <a href="{{ '/host/cars/%d' % car.id if car else '/host/dashboard' }}" class="btn btn-link">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+{{ m.leaflet_scripts() }}
+<script>
+  (function () {
+    const cities = {{ CITIES | tojson }};
+    const picker = ApniMap.locationPicker(document.getElementById("locMap"), {
+      latInput: document.getElementById("lat"),
+      lngInput: document.getElementById("lng"),
+      addressInput: document.getElementById("address"),
+      center: {{ city_center | list | tojson }},
+    });
+    document.getElementById("city").addEventListener("change", (e) => {
+      if (cities[e.target.value]) picker.recenter(cities[e.target.value]);
+    });
+  })();
+</script>
+{% endblock %}
