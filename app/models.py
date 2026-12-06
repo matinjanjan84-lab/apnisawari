@@ -17,6 +17,10 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def _average(values: list[int]) -> float | None:
+    return round(sum(values) / len(values), 1) if values else None
+
+
 def _newest_first_key(row) -> int:
     """Rows not yet flushed (id is None) are the newest."""
     return row.id if row.id is not None else 1 << 62
@@ -163,6 +167,17 @@ class User(Base):
     )
     cars: Mapped[list[Car]] = relationship(back_populates="host")
     bookings: Mapped[list[Booking]] = relationship(back_populates="renter")
+    hosted_reviews: Mapped[list[Review]] = relationship(
+        back_populates="host", foreign_keys="Review.host_id", order_by="Review.created_at.desc()"
+    )
+
+    @property
+    def host_rating_count(self) -> int:
+        return len([r for r in self.hosted_reviews if not r.is_hidden])
+
+    @property
+    def host_rating_avg(self) -> float | None:
+        return _average([r.host_rating for r in self.hosted_reviews if not r.is_hidden])
 
     @property
     def is_admin(self) -> bool:
@@ -289,6 +304,19 @@ class Car(Base):
         back_populates="car", cascade="all, delete-orphan", order_by="CarBlock.start_date"
     )
     bookings: Mapped[list[Booking]] = relationship(back_populates="car")
+    reviews: Mapped[list[Review]] = relationship(back_populates="car", order_by="Review.created_at.desc()")
+
+    @property
+    def visible_reviews(self) -> list[Review]:
+        return [r for r in self.reviews if not r.is_hidden]
+
+    @property
+    def rating_count(self) -> int:
+        return len(self.visible_reviews)
+
+    @property
+    def rating_avg(self) -> float | None:
+        return _average([r.car_rating for r in self.visible_reviews])
 
     @property
     def title(self) -> str:
@@ -394,6 +422,9 @@ class Booking(Base):
     location_pings: Mapped[list[LocationPing]] = relationship(
         back_populates="booking", cascade="all, delete-orphan", order_by="LocationPing.recorded_at"
     )
+    review: Mapped[Review | None] = relationship(
+        back_populates="booking", uselist=False, cascade="all, delete-orphan"
+    )
 
     @property
     def host(self) -> User:
@@ -422,6 +453,10 @@ class Booking(Base):
     def contact_details_visible(self) -> bool:
         """Phone numbers are only revealed once the trip is confirmed."""
         return self.status in (BookingStatus.CONFIRMED, BookingStatus.ACTIVE, BookingStatus.COMPLETED)
+
+    @property
+    def can_be_reviewed(self) -> bool:
+        return self.status == BookingStatus.COMPLETED and self.review is None
 
     @property
     def can_call(self) -> bool:
@@ -462,6 +497,32 @@ class LocationPing(Base):
     recorded_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
     booking: Mapped[Booking] = relationship(back_populates="location_pings")
+
+
+class Review(Base):
+    """A renter's rating of the car and its host after a completed trip (one per booking)."""
+
+    __tablename__ = "reviews"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    booking_id: Mapped[int] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"), unique=True)
+    car_id: Mapped[int] = mapped_column(ForeignKey("cars.id", ondelete="CASCADE"), index=True)
+    host_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    reviewer_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    car_rating: Mapped[int] = mapped_column(Integer)   # 1-5
+    host_rating: Mapped[int] = mapped_column(Integer)  # 1-5
+    comment: Mapped[str] = mapped_column(Text, default="")
+    is_hidden: Mapped[bool] = mapped_column(Boolean, default=False, index=True)  # admin moderation
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    booking: Mapped[Booking] = relationship(back_populates="review")
+    car: Mapped[Car] = relationship(back_populates="reviews")
+    host: Mapped[User] = relationship(back_populates="hosted_reviews", foreign_keys=[host_id])
+    reviewer: Mapped[User] = relationship(foreign_keys=[reviewer_id])
+
+    @property
+    def average(self) -> float:
+        return (self.car_rating + self.host_rating) / 2
 
 
 class Dispute(Base):

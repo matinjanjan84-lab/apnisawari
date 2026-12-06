@@ -32,6 +32,15 @@ The demo host has 5 approved cars in Lahore, Islamabad and Karachi. To start wit
 | **C. Fuel & trip estimator:** engine-size based km/l, road distance (OSRM), round-trip and local km, live fuel prices set by admin | `services/pricing.py`, `routers/api.py` (`/api/estimate`), `static/js/estimator.js` |
 | **D. Dashboards:** host (fleet, requests, earnings, live tracking map), renter (reservations, cost breakdowns, navigation), admin (queues, stats, live trips, disputes, settings) | `routers/host.py`, `routers/bookings.py`, `routers/admin.py` |
 | **E. Communication & handover:** WebRTC audio/video calls with no phone numbers shared, a mandatory timestamped walk-around video before the trip can start, return video, SHA-256 integrity hash | `routers/calls.py`, `static/js/call.js`, `static/js/handover.js` |
+| **Ratings & reviews:** after a completed trip the renter rates the car and the host (1-5 stars + comment); averages on car cards, car pages and the host dashboard; search by minimum rating or "top rated"; admins can hide a review | `services/reviews.py`, `routers/bookings.py`, `routers/admin.py` |
+
+## Running the tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests -q
+```
+Tests use a throwaway database and media folder, never your real data.
 
 ## Booking lifecycle
 

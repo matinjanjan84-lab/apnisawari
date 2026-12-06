@@ -61,7 +61,8 @@
               <td>{{ m.booking_row_link(b) }}</td><td>{{ b.car.title }}</td>
               <td class="small">{{ b.start_date | d }} → {{ b.end_date | d }}</td>
               <td>{{ b.subtotal | pkr }}</td><td>{{ b.service_fee | pkr }}</td><td>{{ b.estimated_fuel_cost | pkr }}</td>
-              <td class="fw-semibold">{{ b.total_amount | pkr }}</td><td>{{ m.status_badge(b.status) }}</td>
+              <td class="fw-semibold">{{ b.total_amount | pkr }}</td>
+              <td>{{ m.status_badge(b.status) }}{% if b.can_be_reviewed %} <a href="/bookings/{{ b.id }}" class="badge bg-warning text-dark text-decoration-none"><i class="bi bi-star"></i> Rate</a>{% endif %}</td>
             </tr>
           {% else %}
             <tr><td colspan="8" class="text-muted small p-3">No past bookings.</td></tr>

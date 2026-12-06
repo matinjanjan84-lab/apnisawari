@@ -182,6 +182,33 @@
         </div>
       </div>
 
+      {# ---------------- review ---------------- #}
+      {% if b.review %}
+        <div class="card shadow-sm mb-4">
+          <div class="card-header"><i class="bi bi-star"></i> Review{% if b.review.is_hidden %} <span class="badge bg-secondary">Hidden by admin</span>{% endif %}</div>
+          <div class="card-body">
+            <div class="small mb-1">Car {{ m.stars(b.review.car_rating) }} <span class="text-muted mx-1">·</span> Host {{ m.stars(b.review.host_rating) }}</div>
+            <p class="mb-1">{{ b.review.comment or 'No comment left.' }}</p>
+            <div class="small text-muted">{{ b.review.reviewer.full_name }} · {{ b.review.created_at | dt }}</div>
+          </div>
+        </div>
+      {% elif role == 'renter' and b.status == S.COMPLETED %}
+        <div class="card shadow-sm border-warning mb-4">
+          <div class="card-header bg-warning-subtle"><i class="bi bi-star"></i> How was your trip?</div>
+          <div class="card-body">
+            <form method="post" action="/bookings/{{ b.id }}/review">
+              {{ m.csrf() }}
+              <div class="row g-3 mb-3">
+                <div class="col-sm-6"><div class="fw-semibold small mb-1">The car · {{ car.title }}</div>{{ m.star_input('car_rating') }}</div>
+                <div class="col-sm-6"><div class="fw-semibold small mb-1">The host · {{ car.host.first_name }}</div>{{ m.star_input('host_rating') }}</div>
+              </div>
+              <textarea name="comment" rows="3" maxlength="1000" class="form-control mb-3" placeholder="Tell other renters about your experience (optional)"></textarea>
+              <button class="btn btn-brand"><i class="bi bi-send"></i> Post review</button>
+            </form>
+          </div>
+        </div>
+      {% endif %}
+
       {# ---------------- disputes ---------------- #}
       {% if b.disputes or (role != 'admin' and b.status in (S.ACTIVE, S.COMPLETED)) %}
       <div class="card shadow-sm mb-4">

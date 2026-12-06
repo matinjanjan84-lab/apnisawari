@@ -1,0 +1,39 @@
+{% extends "admin/_layout.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Reviews{% endblock %}
+{% block admin_content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Reviews</h1>
+  <div class="btn-group btn-group-sm">
+    {% for value, label in [('all', 'All'), ('visible', 'Visible'), ('hidden', 'Hidden')] %}
+      <a href="/admin/reviews?status={{ value }}" class="btn btn-outline-secondary {{ 'active' if status == value }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+<p class="text-muted small">Hidden reviews disappear from car pages and are excluded from all average ratings.</p>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead class="small text-muted"><tr><th>Trip</th><th>Car</th><th>Host</th><th>Reviewer</th><th>Comment</th><th>Posted</th><th></th></tr></thead>
+      <tbody>
+        {% for r in items %}
+          <tr class="{{ 'table-secondary' if r.is_hidden }}">
+            <td>{{ m.booking_row_link(r.booking) }}</td>
+            <td>{{ r.car.title }}<div class="small">{{ m.stars(r.car_rating) }}</div></td>
+            <td>{{ r.host.full_name }}<div class="small">{{ m.stars(r.host_rating) }}</div></td>
+            <td>{{ r.reviewer.full_name }}</td>
+            <td style="max-width: 320px">{{ r.comment or '—' }}</td>
+            <td class="small text-nowrap">{{ r.created_at | dt('%d %b %Y') }}</td>
+            <td class="text-end">
+              <form method="post" action="/admin/reviews/{{ r.id }}/toggle-hidden">{{ m.csrf() }}
+                <button class="btn btn-sm {{ 'btn-outline-success' if r.is_hidden else 'btn-outline-danger' }}">{{ 'Unhide' if r.is_hidden else 'Hide' }}</button></form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7">{{ m.empty_state('star', 'No reviews yet.') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

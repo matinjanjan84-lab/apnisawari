@@ -35,6 +35,7 @@
         <div>
           <h1 class="h3 mb-1">{{ car.title }}</h1>
           <div class="text-muted"><i class="bi bi-geo-alt"></i> {{ car.address }}, {{ car.city }}</div>
+          <a href="#reviews" class="text-decoration-none text-reset">{{ m.stars(car.rating_avg, car.rating_count) }}</a>
         </div>
         <div class="text-end"><div class="fs-3 fw-bold text-brand">{{ car.daily_rate | pkr }}</div><div class="small text-muted">per day</div></div>
       </div>
@@ -56,6 +57,28 @@
         <h2 class="h5">About this car</h2>
         <p class="text-body-secondary" style="white-space: pre-line">{{ car.description }}</p>
       {% endif %}
+
+      <div class="card shadow-sm mb-4" id="reviews">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><i class="bi bi-star"></i> Reviews</span>
+          <span class="small">{{ m.stars(car.rating_avg, car.rating_count) }}</span>
+        </div>
+        <div class="card-body py-2">
+          {% for r in car.visible_reviews[:10] %}
+            <div class="review-card py-3">
+              <div class="d-flex justify-content-between flex-wrap gap-1">
+                <strong>{{ r.reviewer.first_name }}</strong>
+                <span class="small text-muted">{{ r.created_at | dt('%d %b %Y') }}</span>
+              </div>
+              <div class="small">Car {{ m.stars(r.car_rating) }} <span class="text-muted mx-1">·</span> Host {{ m.stars(r.host_rating) }}</div>
+              {% if r.comment %}<p class="mb-0 mt-1">{{ r.comment }}</p>{% endif %}
+            </div>
+          {% else %}
+            <div class="py-3 text-muted small">No reviews yet. Renters can review the car after completing a trip.</div>
+          {% endfor %}
+          {% if car.rating_count > 10 %}<div class="small text-muted pb-2">Showing the 10 most recent of {{ car.rating_count }} reviews.</div>{% endif %}
+        </div>
+      </div>
 
       <div class="card shadow-sm mb-4">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -95,6 +118,7 @@
           <div class="flex-grow-1">
             <div class="fw-semibold">Hosted by {{ car.host.first_name }}
 </div>
+            <div class="small">Host rating: {{ m.stars(car.host.host_rating_avg, car.host.host_rating_count) }}</div>
             <div class="small text-muted">Member since {{ car.host.created_at | dt('%b %Y') }} · Contact details shared after booking confirmation</div>
           </div>
         </div>

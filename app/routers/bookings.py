@@ -15,6 +15,7 @@ from app.models import Booking, BookingStatus, HandoverKind, User
 from app.routers.cars import get_visible_car, render_detail
 from app.services import bookings as booking_service
 from app.services import platform_settings, storage
+from app.services import reviews as review_service
 from app.services.bookings import BookingError, BookingRequest
 from app.templating import templates
 
@@ -188,6 +189,21 @@ async def raise_dispute(request: Request, booking_id: int, user: User = Depends(
         request, booking, db,
         lambda: booking_service.raise_dispute(db, booking, user, category, description),
         "Dispute submitted. Our team will review the handover videos and get back to you.",
+    )
+
+
+# --------------------------------------------------------------------------- reviews
+@router.post("/bookings/{booking_id}/review")
+async def submit_review(request: Request, booking_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    booking = booking_service.get_for_user(db, booking_id, user)
+    data = await request.form()
+    car_rating = parse_int(str(data.get("car_rating", "")))
+    host_rating = parse_int(str(data.get("host_rating", "")))
+    comment = str(data.get("comment", ""))
+    return await _run_action(
+        request, booking, db,
+        lambda: review_service.create(db, booking, user, car_rating, host_rating, comment),
+        "Thanks! Your review has been posted.",
     )
 
 
