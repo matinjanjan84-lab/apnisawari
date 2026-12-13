@@ -61,10 +61,13 @@
       <h1 class="h3 mb-0">Booking #{{ b.id }} · {{ car.title }}</h1>
       <div class="text-muted small">Requested {{ b.created_at | dt }} · {{ m.status_badge(b.status) }}</div>
     </div>
-    {% if b.can_call and role != 'admin' %}
-      <div class="d-flex gap-2">
+    {% if role != 'admin' %}
+      <div class="d-flex flex-wrap gap-2">
+        <a href="/bookings/{{ b.id }}/chat" class="btn btn-outline-brand"><i class="bi bi-chat-dots"></i> Chat</a>
+        {% if b.can_call %}
         <a href="/bookings/{{ b.id }}/call?video=0" class="btn btn-outline-brand"><i class="bi bi-telephone"></i> Voice call</a>
         <a href="/bookings/{{ b.id }}/call?video=1" class="btn btn-brand"><i class="bi bi-camera-video"></i> Video call</a>
+        {% endif %}
       </div>
     {% endif %}
   </div>

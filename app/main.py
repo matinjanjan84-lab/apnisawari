@@ -9,7 +9,7 @@ from app.config import APP_DIR, settings
 from app.database import SessionLocal, init_db
 from app.dependencies import csrf_protect, load_user
 from app.errors import register_exception_handlers
-from app.routers import account, admin, api, auth, bookings, calls, cars, files, host, public
+from app.routers import account, admin, api, auth, bookings, calls, cars, chat, files, host, public
 from app.seed import seed_demo_data
 from app.services import platform_settings
 from app.services.storage import PUBLIC_CAR_DIR, ensure_media_dirs
@@ -43,7 +43,7 @@ def create_app() -> FastAPI:
     app.mount(f"/media/{PUBLIC_CAR_DIR}", StaticFiles(directory=settings.media_dir / PUBLIC_CAR_DIR), name="car_media")
 
     page_dependencies = [Depends(load_user), Depends(csrf_protect)]
-    for module in (public, auth, account, cars, host, bookings, calls, api, files, admin):
+    for module in (public, auth, account, cars, host, bookings, calls, chat, api, files, admin):
         app.include_router(module.router, dependencies=page_dependencies)
     app.include_router(calls.ws_router)  # websockets authenticate from the session themselves
 

@@ -3,12 +3,12 @@
 {% block title %}My trips{% endblock %}
 {% block content %}
 <div class="container">
-  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div class="dash-head d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div><h1 class="h3 mb-0">My trips</h1><div class="text-muted">Salaam, {{ current_user.first_name }}!</div></div>
     <a href="/cars" class="btn btn-brand"><i class="bi bi-search"></i> Find a car</a>
   </div>
 
-  <div class="row g-3 mb-4">
+  <div class="row g-3 mb-4 dash-stats">
     <div class="col-6 col-lg-3">{{ m.stat_tile('Completed trips', stats.trips, 'flag', 'success') }}</div>
     <div class="col-6 col-lg-3">{{ m.stat_tile('Days on the road', stats.days, 'calendar-week', 'primary') }}</div>
     <div class="col-6 col-lg-3">{{ m.stat_tile('Confirmed upcoming', stats.upcoming, 'calendar-check', 'info') }}</div>

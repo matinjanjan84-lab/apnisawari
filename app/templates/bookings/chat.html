@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Chat · Booking #{{ booking.id }}{% endblock %}
+{% block content %}
+<div class="container" style="max-width: 760px">
+  <a href="/bookings/{{ booking.id }}" class="small"><i class="bi bi-arrow-left"></i> Back to booking</a>
+  <div class="d-flex align-items-center gap-3 my-3">
+    <span class="avatar-lg">{{ other.initials }}</span>
+    <div>
+      <h1 class="h4 mb-0">Chat with {{ other.full_name }}</h1>
+      <div class="small text-muted">Booking #{{ booking.id }} · {{ booking.car.title }} · phone numbers are never shared</div>
+    </div>
+  </div>
+
+  {% if not payment %}
+    <div class="card shadow-sm chat-lock text-center">
+      <div class="card-body p-4 p-lg-5">
+        <div class="lock-icon mb-3"><i class="bi bi-lock-fill"></i></div>
+        {% if is_renter %}
+          <h2 class="h5">Unlock chat with {{ other.first_name }}</h2>
+          <p class="text-muted">Pay a one-time chat fee for this booking to message the host. The host chats for free.</p>
+          <div class="display-6 fw-bold mb-3">Rs {{ '{:,}'.format(fee) }}</div>
+          {% if open %}
+            <form method="post" action="/bookings/{{ booking.id }}/chat/pay">{{ m.csrf() }}
+              <button class="btn btn-brand btn-lg"><i class="bi bi-unlock"></i> Pay Rs {{ '{:,}'.format(fee) }} &amp; unlock chat</button>
+            </form>
+            <div class="small text-muted mt-3"><i class="bi bi-info-circle"></i> Demo mode: this is a dummy payment, no real money is charged.</div>
+          {% else %}
+            <div class="alert alert-secondary mb-0">This booking is closed, so chat can no longer be unlocked.</div>
+          {% endif %}
+        {% else %}
+          <h2 class="h5">Waiting for {{ other.first_name }} to unlock the chat</h2>
+          <p class="text-muted mb-0">The renter pays a small chat fee to start messaging. You'll be notified as soon as it's unlocked. You can still use voice and video calls.</p>
+        {% endif %}
+      </div>
+    </div>
+  {% else %}
+    <div class="card shadow-sm chat-card">
+      <div class="card-header d-flex justify-content-between small">
+        <span><span class="live-dot" style="background:#10b981"></span> Chat unlocked</span>
+        <span class="text-muted">Ref {{ payment.reference }} · Rs {{ '{:,}'.format(payment.amount) }} (dummy)</span>
+      </div>
+      <div id="chatLog" class="chat-log" aria-live="polite"></div>
+      {% if open %}
+      <form id="chatForm" class="chat-input d-flex gap-2 p-3 border-top" autocomplete="off">
+        <input id="chatBody" class="form-control" maxlength="1000" placeholder="Type a message…" required>
+        <button class="btn btn-brand"><i class="bi bi-send-fill"></i></button>
+      </form>
+      {% else %}
+        <div class="p-3 border-top small text-muted text-center">This booking is closed - chat is read-only.</div>
+      {% endif %}
+    </div>
+    <script type="application/json" id="chat-config">{{ {"bookingId": booking.id, "messages": messages} | tojson }}</script>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}{% if payment %}<script src="/static/js/chat.js"></script>{% endif %}{% endblock %}

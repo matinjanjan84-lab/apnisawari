@@ -2,9 +2,9 @@
 {% import "_macros.html" as m with context %}
 {% block title %}Admin overview{% endblock %}
 {% block admin_content %}
-<h1 class="h3 mb-4">Platform overview</h1>
+<div class="dash-head mb-4"><h1 class="h3 mb-0">Platform overview</h1><div class="text-muted">Live view of verifications, trips and disputes.</div></div>
 
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-4 dash-stats">
   <div class="col-6 col-xl-3"><a href="/admin/users?status=pending" class="text-reset text-decoration-none">{{ m.stat_tile('Pending verifications', stats.pending_users, 'person-exclamation', 'warning') }}</a></div>
   <div class="col-6 col-xl-3"><a href="/admin/cars?status=pending" class="text-reset text-decoration-none">{{ m.stat_tile('Listings to review', stats.pending_cars, 'car-front', 'warning') }}</a></div>
   <div class="col-6 col-xl-3"><a href="/admin/trips" class="text-reset text-decoration-none">{{ m.stat_tile('Active trips', stats.active_trips, 'broadcast', 'primary') }}</a></div>

@@ -3,21 +3,24 @@
 {% block title %}Rent verified cars from real people{% endblock %}
 {% block main_class %}pb-5{% endblock %}
 {% block content %}
-<section class="hero py-5 mb-5">
+<section class="hero py-5">
+  <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
   <div class="container py-lg-4">
     <div class="row align-items-center g-5">
       <div class="col-lg-6">
-        <span class="badge bg-light text-success mb-3"><i class="bi bi-shield-check"></i> CNIC, licence & vehicle verified</span>
-        <h1 class="display-5 mb-3">Apni sawari, apni marzi.<br>Rent cars directly from verified owners.</h1>
-        <p class="lead opacity-75 mb-4">No hidden charges, no paperwork. Transparent pricing with a built-in fuel & trip cost estimator, and a mandatory video handover that protects both sides.</p>
-        <div class="d-flex flex-wrap gap-4 small">
-          <div><div class="fs-3 fw-bold">{{ stats.cars }}</div>cars listed</div>
-          <div><div class="fs-3 fw-bold">{{ stats.cities }}</div>cities</div>
-          <div><div class="fs-3 fw-bold">{{ stats.trips }}</div>trips completed</div>
+        <span class="hero-badge mb-3 reveal"><i class="bi bi-shield-check"></i> CNIC, licence &amp; vehicle verified</span>
+        <h1 class="display-4 mb-3 reveal" style="--d:.1s">Apni sawari, <span class="gradient-text">apni marzi.</span><br>Rent cars from verified owners.</h1>
+        <p class="lead opacity-75 mb-4 reveal" style="--d:.2s">No hidden charges, no paperwork. Transparent pricing with a built-in fuel & trip cost estimator, and a mandatory video handover that protects both sides.</p>
+        <div class="hero-stats reveal" style="--d:.3s">
+          <div class="hero-stat"><div class="num" data-count="{{ stats.cars }}">0</div><div class="lbl">cars listed</div></div>
+          <div class="hero-stat"><div class="num" data-count="{{ stats.cities }}">0</div><div class="lbl">cities</div></div>
+          <div class="hero-stat"><div class="num" data-count="{{ stats.trips }}">0</div><div class="lbl">trips completed</div></div>
         </div>
       </div>
-      <div class="col-lg-6">
-        <form class="card search-card shadow-lg p-4" method="get" action="/cars">
+      <div class="col-lg-6 position-relative">
+        <span class="float-chip c1"><i class="bi bi-patch-check-fill"></i> Verified hosts</span>
+        <span class="float-chip c2"><i class="bi bi-camera-video-fill"></i> Video handover</span>
+        <form class="card search-card p-4" method="get" action="/cars">
           <h5 class="mb-3 text-dark">Find your ride</h5>
           <div class="row g-3">
             <div class="col-12">
@@ -41,17 +44,18 @@
       </div>
     </div>
   </div>
+  <div class="road"><div class="car"><i class="bi bi-car-front-fill"></i></div></div>
 </section>
 
-<div class="container">
-  <section class="mb-5">
-    <div class="d-flex justify-content-between align-items-end mb-3">
-      <h2 class="h3 mb-0">Recently listed</h2>
+<div class="container pt-5">
+  <section class="mb-5 reveal">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+      <h2 class="h3 mb-0 section-title">Recently listed</h2>
       <a href="/cars" class="small">View all cars <i class="bi bi-arrow-right"></i></a>
     </div>
     {% if featured %}
       <div class="row g-4">
-        {% for car in featured %}<div class="col-sm-6 col-lg-4">{{ m.car_card(car) }}</div>{% endfor %}
+        {% for car in featured %}<div class="col-sm-6 col-lg-4 reveal" style="--d:{{ loop.index0 % 3 * 0.12 }}s">{{ m.car_card(car) }}</div>{% endfor %}
       </div>
     {% else %}
       {{ m.empty_state('car-front', 'No cars listed yet - be the first host!') }}
@@ -59,7 +63,7 @@
   </section>
 
   <section class="mb-5">
-    <h2 class="h3 mb-4 text-center">How ApniSawari works</h2>
+    <div class="text-center mb-4 reveal"><h2 class="h3 section-title">How ApniSawari works</h2></div>
     <div class="row g-4 text-center">
       {% for icon, title, text in [
         ('person-vcard', 'Get verified', 'Upload your CNIC and driving licence. We run Police & Traffic record checks before you can book or list.'),
@@ -67,17 +71,19 @@
         ('camera-video', 'Video handover', 'The host records a timestamped walk-around video of the car before handing over the keys.'),
         ('telephone', 'Stay connected', 'Call each other in-app without sharing phone numbers, and share live trip location with the host.')
       ] %}
-      <div class="col-md-6 col-lg-3">
-        <div class="feature-icon mb-3"><i class="bi bi-{{ icon }}"></i></div>
-        <h5>{{ title }}</h5>
-        <p class="text-muted small">{{ text }}</p>
+      <div class="col-md-6 col-lg-3 reveal" style="--d:{{ loop.index0 * 0.12 }}s">
+        <div class="step" data-n="0{{ loop.index }}">
+          <div class="feature-icon mb-3"><i class="bi bi-{{ icon }}"></i></div>
+          <h5>{{ title }}</h5>
+          <p class="text-muted small mb-0">{{ text }}</p>
+        </div>
       </div>
       {% endfor %}
     </div>
   </section>
 
-  <section class="card border-0 shadow-sm bg-brand-soft">
-    <div class="card-body p-4 p-lg-5 d-lg-flex align-items-center justify-content-between gap-4">
+  <section class="cta-band reveal">
+    <div class="p-4 p-lg-5 d-lg-flex align-items-center justify-content-between gap-4">
       <div>
         <h3 class="h4">Your car is idle? Let it earn for you.</h3>
         <p class="mb-lg-0 text-muted">List it in minutes, set your own daily rate and availability, and only rent to verified drivers.</p>

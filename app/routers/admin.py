@@ -336,7 +336,7 @@ async def save_settings(request: Request, admin: User = Depends(require_admin), 
     values, errors = {}, {}
     limits = {
         "fuel_price_petrol": (50, 2000), "fuel_price_high_octane": (50, 2000),
-        "fuel_price_diesel": (50, 2000), "service_fee_percent": (0, 50),
+        "fuel_price_diesel": (50, 2000), "service_fee_percent": (0, 50), "chat_fee": (0, 10000),
     }
     for key, (low, high) in limits.items():
         number = parse_float(str(data.get(key, "")))

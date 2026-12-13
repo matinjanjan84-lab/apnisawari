@@ -11,6 +11,7 @@ DEFAULTS: dict[str, str] = {
     "fuel_price_high_octane": "290.00",
     "fuel_price_diesel": "260.00",
     "service_fee_percent": "10",
+    "chat_fee": "200",
 }
 
 _FUEL_KEYS = {
