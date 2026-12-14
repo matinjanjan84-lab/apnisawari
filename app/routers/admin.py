@@ -9,6 +9,7 @@ from app.dependencies import require_admin
 from app.flash import flash
 from app.forms import parse_float, parse_int
 from app.models import (
+    ChatPayment,
     Booking, BookingStatus, Car, CarStatus, CheckStatus, ComplianceCheck, Dispute, DisputeStatus,
     Review, Role, User, VerificationStatus, utcnow,
 )
@@ -51,6 +52,7 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
         "completed_trips": completed.count(),
         "gmv": db.query(func.coalesce(func.sum(Booking.total_amount), 0)).filter(Booking.status == BookingStatus.COMPLETED).scalar(),
         "revenue": db.query(func.coalesce(func.sum(Booking.service_fee), 0)).filter(Booking.status == BookingStatus.COMPLETED).scalar(),
+        "chat_revenue": db.query(func.coalesce(func.sum(ChatPayment.amount), 0)).scalar(),
     }
     by_city = (
         db.query(Car.city, func.count(Car.id))
@@ -300,6 +302,17 @@ async def resolve_dispute(request: Request, dispute_id: int, admin: User = Depen
     db.commit()
     flash(request, f"Dispute #{dispute.id} {outcome}.")
     return RedirectResponse("/admin/disputes", status_code=303)
+
+
+# --------------------------------------------------------------------------- chat payments
+@router.get("/chat-payments")
+def chat_payments(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    rows = db.query(ChatPayment).order_by(ChatPayment.paid_at.desc()).all()
+    payers = {u.id: u for u in db.query(User).filter(User.id.in_({r.payer_id for r in rows})).all()} if rows else {}
+    bookings = {b.id: b for b in db.query(Booking).filter(Booking.id.in_({r.booking_id for r in rows})).all()} if rows else {}
+    return templates.TemplateResponse(request, "admin/chat_payments.html", {
+        "rows": rows, "payers": payers, "bookings": bookings, "total": sum(r.amount for r in rows),
+    })
 
 
 # --------------------------------------------------------------------------- reviews

@@ -1,0 +1,30 @@
+{% extends "admin/_layout.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Chat fees{% endblock %}
+{% block admin_content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Chat fees</h1>
+  <span class="badge bg-success fs-6">Total collected: {{ total | pkr }}</span>
+</div>
+<p class="text-muted small">Renters pay a one-time fee per booking to unlock chat with the host. The full amount goes to the platform (admin). Payments are currently simulated (dummy) - no real money moves.</p>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead class="small text-muted"><tr><th>Reference</th><th>Booking</th><th>Paid by</th><th>Amount</th><th>Paid at</th></tr></thead>
+      <tbody>
+        {% for p in rows %}
+          <tr>
+            <td class="font-monospace small">{{ p.reference }}</td>
+            <td>{{ m.booking_row_link(bookings[p.booking_id]) }}</td>
+            <td>{{ payers[p.payer_id].full_name }}</td>
+            <td class="fw-semibold">{{ p.amount | pkr }}</td>
+            <td class="small text-nowrap">{{ p.paid_at | dt }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5">{{ m.empty_state('chat-dots', 'No chat fees collected yet.') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

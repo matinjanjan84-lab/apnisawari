@@ -16,7 +16,7 @@ from app.flash import flash
 from app.models import Booking, ChatMessage, ChatPayment, User, utcnow
 from app.services import bookings as booking_service
 from app.services import platform_settings
-from app.services.notifications import notify
+from app.services.notifications import notify, notify_admins
 from app.templating import templates
 
 router = APIRouter()
@@ -70,6 +70,7 @@ def pay_for_chat(request: Request, booking_id: int, user: User = Depends(require
         fee = _fee(db)
         db.add(ChatPayment(booking_id=booking.id, payer_id=user.id, amount=fee, reference="DUMMY-" + secrets.token_hex(4).upper()))
         notify(db, booking.car.host_id, f"{user.first_name} unlocked the chat for booking #{booking.id}.", f"/bookings/{booking.id}/chat")
+        notify_admins(db, f"Chat fee Rs {fee:,} received for booking #{booking.id}.", "/admin/chat-payments")
         db.commit()
         flash(request, f"Dummy payment of Rs {fee:,} successful - chat unlocked.")
     return RedirectResponse(f"/bookings/{booking.id}/chat", status_code=303)

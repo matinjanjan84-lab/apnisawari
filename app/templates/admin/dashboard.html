@@ -13,6 +13,7 @@
   <div class="col-6 col-xl-3">{{ m.stat_tile('Live listings', stats.live_cars, 'check2-circle', 'success') }}</div>
   <div class="col-6 col-xl-3">{{ m.stat_tile('Completed trips · GMV', '%d · %s' % (stats.completed_trips, stats.gmv | pkr), 'graph-up', 'success') }}</div>
   <div class="col-6 col-xl-3">{{ m.stat_tile('Platform revenue (fees)', stats.revenue | pkr, 'cash-coin', 'brand') }}</div>
+  <div class="col-6 col-xl-3"><a href="/admin/chat-payments" class="text-reset text-decoration-none">{{ m.stat_tile('Chat fees collected', stats.chat_revenue | pkr, 'chat-dots', 'info') }}</a></div>
 </div>
 
 <div class="row g-4 mb-4">
